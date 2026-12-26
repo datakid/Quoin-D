@@ -5,8 +5,9 @@ The model and its rows are inside one script, so there are no data files to load
 | File in `kit/` | What it is |
 |---|---|
 | `model.tmdl` | Five small tables, five relationships, three measures |
-| `queries.dax` | 71 cases returned as one table |
-| `questions.dax` | 10 cases where Quion D refuses or is unsure |
+| `queries.dax` | 168 cases, covering every function the app recognizes, returned as one table |
+| `queries-in-parts.dax` | The same cases in blocks of 20, if the single query fails |
+| `questions.dax` | 23 cases where Quion D refuses or is unsure |
 | `quion.tsv` | Quion D's own answers |
 
 ## Power BI Desktop on Windows
@@ -17,6 +18,8 @@ The model and its rows are inside one script, so there are no data files to load
 4. Open **DAX query view**, paste `queries.dax` and select **Run**.
 5. Copy the whole result grid into a text file named `results.tsv`.
 6. In the same view, paste `questions.dax`. Highlight one `EVALUATE` block at a time and run it. Add each row to `questions.tsv`. If one fails, add its ID, a tab, then `ERROR:` and the message.
+
+A case that fails at run time shows `ERROR`. If the whole query is rejected instead, the message names the problem: run `queries-in-parts.dax` one block at a time, skip the failing block and send me the message.
 
 If a table is empty after step 3, select **Refresh** once.
 

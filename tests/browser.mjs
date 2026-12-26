@@ -2,6 +2,7 @@ import {createServer} from 'node:http'
 import {readFile,mkdir} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {extname,resolve,sep} from 'node:path'
+import {cases} from '../native/spec.mjs'
 const require=createRequire(resolve(process.env.PW_DIR||'.','package.json')),engine=process.argv[2]||'chromium'
 const playwright=require(process.env.CHROME_PATH?'playwright-core':'playwright'),root=process.cwd(),{source:axe}=require('axe-core')
 const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.woff2':'font/woff2'}
@@ -58,7 +59,7 @@ try{
  page.once('dialog',d=>d.accept());await page.setInputFiles('#file','native/kit/model.tmdl');await page.waitForTimeout(1500)
  await page.setInputFiles('#file','native/kit/queries.dax');await page.waitForSelector('button:has-text("Run query")',{timeout:10000});await page.click('button:has-text("Run query")')
  await page.waitForSelector('.resultbar button:has-text("rows")',{timeout:60000}).catch(()=>fail('the check kit query returns rows in the app'))
- expect('the check kit runs in the app',(await page.textContent('.resultbar')).includes('71 rows'))
+ expect('the check kit runs in the app',(await page.textContent('.resultbar')).includes(cases.length+' rows'))
  await page.screenshot({path:`shots/${engine}-kit.png`})
  for(const [width,height,name,scheme] of [[1280,800,'desktop'],[390,844,'phone'],[1280,800,'dark','dark']]){
   await page.emulateMedia({colorScheme:scheme||'light'})

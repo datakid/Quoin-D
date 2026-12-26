@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {tables,relationships,measures,cases,questions,encode} from './spec.mjs'
 import {load,empty} from '../apps/d/files.js'
+import {functions} from '../engines/dax/parser.js'
 import {schema} from '../engines/dax/model.js'
 import {materialize} from '../engines/dax/tables.js'
 import {run} from '../engines/dax/run.js'
@@ -18,13 +19,16 @@ const model=script.join('\n')
 const row=([id,kind,expr])=>`    ROW("case", "${id}", "value", ${encode(kind,expr)})`
 const queries=`EVALUATE\nUNION(\n${cases.map(row).join(',\n')}\n)\nORDER BY [case]\n`
 const open=questions.map(x=>`EVALUATE\n${row(x).trim()}\n`).join('\n')
+const parts=Array.from({length:Math.ceil(cases.length/20)},(_,i)=>`EVALUATE\nUNION(\n${cases.slice(i*20,i*20+20).map(row).join(',\n')}\n)\nORDER BY [case]\n`).join('\n')
+const text=[...cases,...questions].map(x=>x[2].replace(/"[^"]*"/g,'""')).join(' ').toUpperCase(),uncovered=(Array.isArray(functions)?functions:Object.keys(functions)).filter(name=>!new RegExp('(^|[^A-Z0-9_.])'+name.replace('.','\\.')+'\\s*\\(').test(text))
+if(uncovered.length)throw Error('Functions without a native case: '+uncovered.join(' '))
 const {model:loaded}=await load([new File([model],'model.tmdl')],empty())
 const pending=materialize(loaded),blocking=schema(loaded).issues.filter(x=>!x.warning)
 if(pending.length||blocking.length)throw Error(JSON.stringify([pending,blocking]))
 const answer=([id,kind,expr])=>{try{return `${id}\t${run(loaded,{query:`EVALUATE ${row([id,kind,expr]).trim()}`}).results[0].rows[0].value}`}catch(e){return `${id}\tREFUSED: ${e.message}`}}
 const expected=['case\tvalue',...cases.map(answer),...questions.map(answer)].join('\n')+'\n'
-const refused=expected.split('\n').filter(x=>/^[A-PR-Z]\d+\tREFUSED/.test(x));if(refused.length)throw Error('Main cases must all answer:\n'+refused.join('\n'))
-const files={'model.tmdl':model+'\n','queries.dax':queries,'questions.dax':open,'quion.tsv':expected}
+const refused=expected.split('\n').filter(x=>/^[A-PR-Z]\d+\t(REFUSED|ERROR$)/.test(x));if(refused.length)throw Error('Main cases must all answer:\n'+refused.join('\n'))
+const files={'model.tmdl':model+'\n','queries.dax':queries,'questions.dax':open,'queries-in-parts.dax':parts,'quion.tsv':expected}
 const here=new URL('./kit/',import.meta.url);mkdirSync(here,{recursive:true})
 const stale=[]
 for(const [name,text] of Object.entries(files)){const path=new URL(name,here);if(process.argv.includes('--check')){let held='';try{held=readFileSync(path,'utf8')}catch{}if(held!==text)stale.push(name)}else writeFileSync(path,text)}
