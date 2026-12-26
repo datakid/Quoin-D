@@ -184,6 +184,7 @@ export function run(model,job){
   if(f==='DISTINCT'&&a.k!=='ref')return unique(tab(a,c))
   if(f==='VALUES'&&a.k==='name')return visible(ensureAll(table(a.name,a)),c,true)
   if(['VALUES','DISTINCT','HASONEVALUE','SELECTEDVALUE','ISFILTERED','ISCROSSFILTERED','HASONEFILTER','FILTERS'].includes(f)){
+   if(f==='ISCROSSFILTERED'&&a.k==='name'){const home=table(a.name,a),reach=[...expand(home,c)];return tableFiltered(c,reach)||reach.some(t=>t.cols.some(v=>c.filters.has(v.id)))}
    const x=col(a),t=cols.get(x.id).t,values=distinct(columnRows(x,c,f!=='DISTINCT')),filter=c.filters.get(x.id)
    if(f==='HASONEVALUE')return values.length===1;if(f==='SELECTEDVALUE')return values.length===1?values[0]:b?V(b):null
    const home=byId(t.id);if(f==='ISFILTERED')return !!filter||tableFiltered(c,[home]);if(f==='ISCROSSFILTERED')return tableFiltered(c,[...expand(home,c)])||[...expand(t,c)].some(t=>t.cols.some(v=>c.filters.has(v.id)))

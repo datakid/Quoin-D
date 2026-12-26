@@ -277,6 +277,9 @@ eq('GROUPBY aggregates its current group',asked2('EVALUATE GROUPBY(Sales,Item[gr
 eq('GROUPBY refuses measures and stray CURRENTGROUP',[asked2('EVALUATE GROUPBY(Sales,Item[group],"s",SUMX(CURRENTGROUP(),[Total]))'),asked2('EVALUATE CURRENTGROUP()')],['GROUPBY expressions cannot use measures','CURRENTGROUP is only valid inside GROUPBY'])
 eq('TOPN breaks ties with a second key',asked2('EVALUATE TOPN(2,Sales,Sales[v],DESC,Sales[rep],ASC)').map(r=>[r['Sales[v]'],r['Sales[rep]']]).sort(),[[20,'a'],[20,'b']])
 eq('TOPN keeps ties on every key',asked2('EVALUATE TOPN(1,Sales,Sales[v])').length,2)
+eq('DATE rolls overflowing months and days',[single('DATE(2025,13,1)'),single('DATE(2025,3,0)'),single('DATE(2025,0,1)'),single('DATE(9999,13,1)')],['2026-01-01','2025-02-28','2024-12-01','Unsupported DATE range'])
+eq('ISCROSSFILTERED accepts a table',[single('ISCROSSFILTERED(Sales)'),single('CALCULATE(ISCROSSFILTERED(Sales),Item[name]="Pen")'),single('CALCULATE(ISCROSSFILTERED(Item),Sales[rep]="a")')],[false,true,false])
+eq('IFERROR never hides unsupported date arithmetic',[single('IFERROR(DATE(2025,1,3)-DATE(2025,1,1),0)'),single('ISERROR(DATE(2025,1,1)+1)')],['Date arithmetic is not supported; use DATEDIFF or EDATE','Date arithmetic is not supported; use DATEDIFF or EDATE'])
 const root=document.documentElement,original=root.dataset.theme
 const panel=document.createElement('dialog');document.body.append(panel);panel.showModal()
 const theme=select(panel,[['system','System'],['ink','Ink'],['paper','Paper']],original,value=>document.dispatchEvent(new CustomEvent('appearance',{detail:{value}})), 'Theme')
