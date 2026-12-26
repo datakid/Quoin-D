@@ -264,6 +264,19 @@ eq('FORMAT optional decimals',table('ROW("a",FORMAT(2,"0.######"),"b",FORMAT(316
 eq('VAR inside a row value',table('ROW("v",VAR x=2 RETURN x*3)'),[{v:6}])
 const blankRow=q=>run(two(),{query:'EVALUATE ROW("v",COUNTROWS('+q+'))'}).results[0].rows[0].v
 eq('which table forms show the blank member',['Item','ALL(Item)','VALUES(Item)','DISTINCT(Item[name])','VALUES(Item[name])','ALL(Item[name])'].map(blankRow),[4,5,5,4,5,5])
+const share=()=>{const x=two();x.measures.push({id:'sh',table:'Sales',name:'Share',expr:'DIVIDE([Total],CALCULATE([Total],ALLSELECTED()))'});return x}
+const shared=share(),grp=shared.tables[1].cols[2].id
+const shares=filters=>{const r=run(shared,{measure:'Share',rows:[grp],columns:[],filters});return r.rows.map((v,i)=>[v[0]??'all',Math.round(r.cells[i][0].value*1000)/1000])}
+eq('ALLSELECTED gives share of the matrix total',shares([]),[['all',0.018],['Home',0.446],['Office',0.536],['all',1]])
+eq('ALLSELECTED keeps a slicer',shares([[shared.tables[1].cols[1].id,'Desk']]).at(-1),['all',1])
+const asked2=q=>{try{return run(share(),{query:q}).results[0].rows}catch(e){return e.message}}
+eq('ALLSELECTED inside SUMMARIZECOLUMNS removes only the groups',asked2('EVALUATE SUMMARIZECOLUMNS(Item[group],"t",[Total],"all",CALCULATE([Total],ALLSELECTED(Item[group]))) ORDER BY Item[group]').map(r=>[r.t,r.all]),[[1,56],[25,56],[30,56]])
+eq('ALLSELECTED with no selection is a no-op',single('CALCULATE([Total],ALLSELECTED(Item[group]))'),56)
+eq('ALLSELECTED is refused where its meaning would be a guess',[single('SUMX(VALUES(Item[group]),CALCULATE([Total],ALLSELECTED(Item[group])))'),single('CALCULATE(CALCULATE([Total],ALLSELECTED(Item[group])),Item[group]="Home")')],['ALLSELECTED inside an iterator or after context transition is not supported','ALLSELECTED after another filter on the same column is not supported'])
+eq('GROUPBY aggregates its current group',asked2('EVALUATE GROUPBY(Sales,Item[group],"s",SUMX(CURRENTGROUP(),Sales[v]),"n",COUNTX(CURRENTGROUP(),Sales[v])) ORDER BY Item[group]').map(r=>[r['Item[group]']??'none',r.s,r.n]),[['none',1,1],['Home',25,2],['Office',30,2]])
+eq('GROUPBY refuses measures and stray CURRENTGROUP',[asked2('EVALUATE GROUPBY(Sales,Item[group],"s",SUMX(CURRENTGROUP(),[Total]))'),asked2('EVALUATE CURRENTGROUP()')],['GROUPBY expressions cannot use measures','CURRENTGROUP is only valid inside GROUPBY'])
+eq('TOPN breaks ties with a second key',asked2('EVALUATE TOPN(2,Sales,Sales[v],DESC,Sales[rep],ASC)').map(r=>[r['Sales[v]'],r['Sales[rep]']]).sort(),[[20,'a'],[20,'b']])
+eq('TOPN keeps ties on every key',asked2('EVALUATE TOPN(1,Sales,Sales[v])').length,2)
 const root=document.documentElement,original=root.dataset.theme
 const panel=document.createElement('dialog');document.body.append(panel);panel.showModal()
 const theme=select(panel,[['system','System'],['ink','Ink'],['paper','Paper']],original,value=>document.dispatchEvent(new CustomEvent('appearance',{detail:{value}})), 'Theme')

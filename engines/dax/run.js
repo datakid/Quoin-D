@@ -55,7 +55,7 @@ export function run(model,job){
  function locate(rows){if(located.has(rows))return located.get(rows);const first=origin.get(rows[0]);if(!first||indexed+rows.length>2000000)return {};const at=new Uint32Array(rows.length);for(let i=0;i<rows.length;i++){const o=origin.get(rows[i]);if(o?.[0]!==first[0])return {};at[i]=o[1]}indexed+=rows.length;const out={table:first[0],at};located.set(rows,out);return out}
  function snapshot(rows){const size=Math.min(100,rows.length),kept=samples+size<=180000;if(kept)samples+=size;profile.previewRows=samples;return {count:rows.length,preview:kept?rows.slice(0,100).map(format):[],...locate(rows)}}
  function transition(c,n){if(!c.rows.length)return c
-  let out={...c,rows:[]};for(const r of c.rows){const wide=related(r,c),entries=Object.entries(wide);for(const [id,v] of entries){if(!cols.has(id))fail('Transition without lineage: '+label(id),n);out=set(out,id,[v]);override(out.filters,id)}
+  let out={...c,rows:[],moved:c.moved||c.rows.length>0};for(const r of c.rows){const wide=related(r,c),entries=Object.entries(wide);for(const [id,v] of entries){if(!cols.has(id))fail('Transition without lineage: '+label(id),n);out=set(out,id,[v]);override(out.filters,id)}
    for(const k of [...out.filters.keys()])if(k[0]==='#'){const t=byId(k.slice(1)),data=t.cols.filter(x=>!x.expr),carried=data.filter(x=>Object.hasOwn(r,x.id)).length;if(!carried)continue;if(carried<data.length)fail('Iterating some columns of a table that has a table filter is not supported',n);out.filters.delete(k);for(const other of [...out.filters.keys()])if(other[0]==='~'&&other.slice(1).split('|')[0]===t.id)out.filters.delete(other)}
   }
   log('Context transition',c,n,{output:context(out)});return out
@@ -77,6 +77,10 @@ export function run(model,job){
   if(args[0].k==='name'&&args.length===1){gone=[...expand(table(args[0].name,n),c)];ids=gone.flatMap(t=>t.cols.map(x=>x.id))}else {ids=args.map(x=>col(x).id);if(new Set(ids.map(id=>cols.get(id).t)).size>1)fail('Expected columns from one table',n);if(c.filters.has('#'+cols.get(ids[0]).t.id))fail('Cannot remove one column from a table filter',n)}
   const filters=new Map(c.filters);ids.forEach(id=>filters.delete(id));if(gone){const names=gone.map(t=>t.id);for(const k of [...filters.keys()])if(k[0]==='#'&&names.includes(k.slice(1))||k[0]==='~'&&k.slice(1).split('|').some(id=>names.includes(id)))filters.delete(k)}return {...c,filters}
  }
+ function selection(c,args,n){if(c.rows.length||c.moved)fail('ALLSELECTED inside an iterator or after context transition is not supported',n)
+  const ids=!args.length?[...c.filters.keys()]:args[0].k==='name'&&args.length===1?[...expand(table(args[0].name,n),c)].flatMap(t=>t.cols.map(x=>x.id)):args.map(x=>col(x).id),shadow=c.shadow;if([...c.filters.keys()].some(k=>k[0]==='#'||k[0]==='~'))fail('ALLSELECTED cannot be combined with a table filter',n)
+  const filters=new Map(c.filters);for(const id of ids){const now=c.filters.get(id),outer=shadow?.base.get(id),grouped=shadow?.grouped.get(id);if(now!==undefined&&now!==(grouped??outer))fail('ALLSELECTED after another filter on the same column is not supported',n);if(outer===undefined)filters.delete(id);else filters.set(id,outer)}return {...c,filters}
+ }
  function except(c,a){const home=a.args[0].k==='name'?table(a.args[0].name,a):fail('ALLEXCEPT starts with a table',a),reach=[...expand(home,c)],kept=new Set(a.args.slice(1).map(x=>{const y=col(x);if(!reach.includes(cols.get(y.id).t))fail('ALLEXCEPT column is not related to its table',x);return y.id}))
   if(tableFiltered(c,reach))fail('ALLEXCEPT cannot be combined with a table filter',a);const filters=new Map(c.filters);for(const t of reach)for(const x of t.cols)if(!kept.has(x.id))filters.delete(x.id);return {...c,filters}
  }
@@ -97,7 +101,7 @@ export function run(model,job){
  }
  function calculate(n,c){const mods=[],pred=[],whole=[]
   for(let a of n.args.slice(1)){
-   if(a.k==='call'&&['ALL','REMOVEFILTERS','USERELATIONSHIP','ALLEXCEPT'].includes(a.name)){mods.push(a);continue}
+   if(a.k==='call'&&['ALL','REMOVEFILTERS','USERELATIONSHIP','ALLEXCEPT','ALLSELECTED'].includes(a.name)){mods.push(a);continue}
    const keep=a.k==='call'&&a.name==='KEEPFILTERS';if(keep)a=a.args[0]
    if(a.k==='name'||a.k==='call'&&tables.has(a.name)){
     const rows=tab(a,c),ids=rows.length?Object.keys(rows[0]).filter(id=>cols.has(id)):[],one=rows.length?ids.length===1&&Object.keys(rows[0]).length===1&&cols.get(ids[0]):lineage(a)
@@ -109,7 +113,7 @@ export function run(model,job){
   }
   let out=transition(c,n)
   for(const a of mods.filter(x=>x.name==='USERELATIONSHIP')){const ids=a.args.map(x=>col(x).id),e=edges.find(e=>ids.includes(e.a.id)&&ids.includes(e.b.id));if(!e)fail('Unknown USERELATIONSHIP pair',a);if([...out.filters.keys()].some(k=>k[0]==='#'))fail('USERELATIONSHIP cannot be combined with a table filter',a);out={...out,active:[...out.active.filter(r=>r.a.t!==e.a.t||r.b.t!==e.b.t),e]};paths(out.active);log(a.name,c,a,{output:context(out)})}
-  for(const a of mods.filter(x=>x.name!=='USERELATIONSHIP')){const prev=out;out=a.name==='ALLEXCEPT'?except(out,a):remove(out,a.args,a);log(a.name,prev,a,{output:context(out)})}
+  for(const a of mods.filter(x=>x.name!=='USERELATIONSHIP')){const prev=out;out=a.name==='ALLEXCEPT'?except(out,a):a.name==='ALLSELECTED'?selection(out,a.args,a):remove(out,a.args,a);log(a.name,prev,a,{output:context(out)})}
   const mine=new Set
   if(whole.length){const filters=new Map(out.filters),reaches=whole.map(x=>[...expand(x.t,out)])
    for(const [i,{keep}] of whole.entries())if(!keep){for(const t of reaches[i])for(const x of t.cols)filters.delete(x.id);for(const k of [...filters.keys()])if(k[0]==='#'&&reaches[i].includes(heldTable(k))||k[0]==='~'&&(reaches[i].includes(heldTable(k))||reaches[i].includes(byId(k.slice(1).split('|')[0]))))filters.delete(k)}
@@ -212,7 +216,16 @@ export function run(model,job){
    const total=clean.reduce((a,b)=>a+(fixed?Math.round(b*1e4):b),0);if(fixed&&!Number.isSafeInteger(total))fail('Fixed decimal total is too large: '+f,n)
    return total/(fixed?1e4:1)/(fn==='AVERAGE'?clean.length:1)
   }
-  if(f==='TOPN'){const count=V(a),dir=A[3]?.k==='name'?({ASC:1,DESC:-1})[upper(A[3].name)]:A[3]?[ -1,1 ][Number(V(A[3]))]:-1;if(!dir||!Number.isInteger(count))fail('Unsupported TOPN order/count',n);if(count<=0)return [];const list=tab(b,c).map(r=>({r,v:val(d,row(c,r))})).sort((x,y)=>dir*cmp(x.v,y.v,n));return list.filter((x,i)=>i<count||!cmp(x.v,list[count-1].v,n)).map(x=>x.r)}
+  if(f==='TOPN'){const count=V(a),by=[];if(!Number.isInteger(count))fail('Unsupported TOPN order/count',n)
+   for(let i=2;i<A.length;){const expr=A[i++],next=A[i];let dir=-1;if(next&&(next.k==='name'||next.k==='lit'||next.k==='call'&&['TRUE','FALSE'].includes(next.name))){dir=next.k==='name'?({ASC:1,DESC:-1})[upper(next.name)]:Number(V(next))?1:-1;if(!dir)fail('Unsupported TOPN order/count',next);i++}by.push({expr,dir})}
+   if(count<=0)return [];const list=tab(b,c).map(r=>({r,keys:by.map(x=>val(x.expr,row(c,r)))})),order=(x,y)=>{for(let i=0;i<by.length;i++){const diff=by[i].dir*cmp(x.keys[i],y.keys[i],n);if(diff)return diff}return 0};list.sort(order);return list.filter((x,i)=>i<count||!order(x,list[count-1])).map(x=>x.r)}
+  if(f==='CURRENTGROUP')return c.group||fail('CURRENTGROUP is only valid inside GROUPBY',n)
+  if(f==='GROUPBY'){let i=1;const by=[];while(A[i]?.k==='ref')by.push(col(A[i++]));if((A.length-i)%2)fail('Expected name/expression pairs',n)
+   const check=x=>{if(!x||typeof x!=='object')return;if(x.k==='ref'&&!(x.table&&find(table(x.table,x).cols,x.name)))fail('GROUPBY expressions cannot use measures',x);if(x.k==='call'&&['CALCULATE','CALCULATETABLE','RELATEDTABLE'].includes(x.name))fail('GROUPBY expressions cannot change the filter context',x);for(const y of Object.values(x))if(Array.isArray(y))y.forEach(check);else if(y?.k)check(y)}
+   for(let j=i;j<A.length;j+=2){if(A[j].k!=='lit'||typeof A[j].value!=='string')fail('Expected string alias',A[j]);check(A[j+1])}
+   const found=new Map;for(const r of tab(a,c)){const wide=related(r,c),head=Object.fromEntries(by.map(x=>{if(!Object.hasOwn(wide,x.id))fail('GROUPBY column is not related to the table: '+x.name,n);return [x.id,wide[x.id]]})),k=JSON.stringify(by.map(x=>key(head[x.id])));if(!found.has(k))found.set(k,{head,rows:[]});found.get(k).rows.push(r)}
+   return [...found.values()].map(({head,rows})=>{const out={...head},inner={...c,group:rows};for(let j=i;j<A.length;j+=2){const name='@'+A[j].value;if(Object.hasOwn(out,name))fail('Duplicate alias',A[j]);out[name]=scalar(val(A[j+1],inner),A[j+1])}return out})}
+  if(f==='ALLSELECTED'){const restored=selection(c,A,n);if(!A.length)fail('ALLSELECTED() without arguments is a CALCULATE modifier',n);if(a.k==='name')return visible(ensureAll(table(a.name,a)),restored,true);const targets=A.map(col);if(targets.length>1)fail('ALLSELECTED with several columns is a CALCULATE modifier',n);return distinct(columnRows(targets[0],restored)).map(v=>({[targets[0].id]:v}))}
   if(f==='GENERATESERIES'){if(!b)fail('GENERATESERIES requires end',n);const start=V(a),end=V(b),step=d?V(d):1;if(![start,end,step].every(Number.isSafeInteger)||step<=0||(end-start)/step>50000)fail('Unsupported series',n);return Array.from({length:Math.max(0,Math.floor((end-start)/step)+1)},(_,i)=>({'@Value':start+i*step}))}
   if(['ROW','ADDCOLUMNS','SELECTCOLUMNS','SUMMARIZECOLUMNS'].includes(f)){
    let i=0,rows=[{}],group=f==='SUMMARIZECOLUMNS';if(group){const by=new Map;while(A[i]?.k==='ref'){const x=col(A[i++]),t=cols.get(x.id).t;if(!by.has(t))by.set(t,[]);by.get(t).push(x)}
@@ -220,7 +233,7 @@ export function run(model,job){
    }else if(f!=='ROW'){rows=tab(a,c);i++}
    if((A.length-i)%2)fail('Expected name/expression pairs',n)
    for(let j=i;j<A.length;j+=2)if(A[j].k!=='lit'||typeof A[j].value!=='string')fail('Expected string alias',A[j])
-   return rows.flatMap(r=>{let next=f==='ROW'?c:row(c,r);if(group){next=c;for(const [id,v] of Object.entries(r))next=set(next,id,[v],true)}const out=group||f==='ADDCOLUMNS'?{...r}:{};let nonblank=false
+   return rows.flatMap(r=>{let next=f==='ROW'?c:row(c,r);if(group){next=c;for(const [id,v] of Object.entries(r))next=set(next,id,[v],true);next={...next,shadow:{base:c.shadow?.base||c.filters,grouped:new Map([...c.shadow?.grouped||[],...Object.keys(r).map(id=>[id,next.filters.get(id)])])}}}const out=group||f==='ADDCOLUMNS'?{...r}:{};let nonblank=false
     for(let j=i;j<A.length;j+=2){const name='@'+A[j].value;if(Object.hasOwn(out,name))fail('Duplicate alias',A[j]);out[name]=val(A[j+1],next);if(out[name]!==null)nonblank=true}return group&&i<A.length&&!nonblank?[]:[out]})
   }
   return simple(n,A.map(V))
@@ -261,6 +274,6 @@ export function run(model,job){
  function groups(ids,c=base){if(!ids.length)return [[]];const [id,...tail]=ids,x=cols.get(id);if(!x)fail('Select valid matrix fields');if(x.t.n==null)fail(x.t.name+': data not bound');const values=distinct(columnRows(find(x.t.cols,x.name),c)).sort((a,b)=>cmp(a,b));if(values.length>200)fail('Axis exceeds 200 members');return values.flatMap(v=>[...(tail.length?groups(tail,set(c,id,[v],true)).map(g=>[v,...g]):[]),[v]])}
  const rows=groups(job.rows),columns=groups(job.columns);if(job.rows.length)rows.push([]);if(job.columns.length)columns.push([]);if(rows.length*columns.length>1000)fail('Matrix exceeds 1000 cells')
  const ast={k:'ref',name:job.measure,src:'Matrix',span:[0,job.measure.length+2]}
- const cells=rows.map(r=>columns.map(g=>{let c=base;r.forEach((v,i)=>c=set(c,job.rows[i],[v],true));g.forEach((v,i)=>c=set(c,job.columns[i],[v],true));const first=trace.length,value=val(ast,c);return {first,end:trace.length,value,context:context(c)}}))
+ const cells=rows.map(r=>columns.map(g=>{let c=base;r.forEach((v,i)=>c=set(c,job.rows[i],[v],true));g.forEach((v,i)=>c=set(c,job.columns[i],[v],true));c={...c,shadow:{base:base.filters,grouped:new Map([...job.rows.slice(0,r.length),...job.columns.slice(0,g.length)].map(id=>[id,c.filters.get(id)]))}};const first=trace.length,value=val(ast,c);return {first,end:trace.length,value,context:context(c)}}))
  return {rows,columns,cells,trace,contexts,profile,extra:extra()}
 }
