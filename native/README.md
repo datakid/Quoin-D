@@ -31,7 +31,7 @@ Microsoft says TMDL scripts can also be applied to a model in the Power BI servi
 node native/compare.mjs results.tsv questions.tsv
 ```
 
-Or send both files back in chat. Each difference shows the query, Quion D's answer and Power BI's.
+A tab-separated or CSV copy works, with or without row numbers. Or send both files back in chat. Each difference shows the query, Quion D's answer and Power BI's.
 
 ## Checked here
 
