@@ -1,4 +1,4 @@
-# Check Quion D against Power BI
+# Check Quoin D against Power BI
 
 The model and its rows are inside one script, so there are no data files to load and nothing to refresh.
 
@@ -7,8 +7,8 @@ The model and its rows are inside one script, so there are no data files to load
 | `model.tmdl` | Five small tables, five relationships, three measures |
 | `queries.dax` | 168 cases, covering every function the app recognizes, returned as one table |
 | `queries-in-parts.dax` | The same cases in blocks of 20, if the single query fails |
-| `questions.dax` | 23 cases where Quion D refuses or is unsure |
-| `quion.tsv` | Quion D's own answers |
+| `questions.dax` | 23 cases where Quoin D refuses or is unsure |
+| `quoin.tsv` | Quoin D's own answers |
 
 ## Power BI Desktop on Windows
 
@@ -31,7 +31,7 @@ Microsoft says TMDL scripts can also be applied to a model in the Power BI servi
 node native/compare.mjs results.tsv questions.tsv
 ```
 
-A tab-separated or CSV copy works, with or without row numbers. Or send both files back in chat. Each difference shows the query, Quion D's answer and Power BI's.
+A tab-separated or CSV copy works, with or without row numbers. Or send both files back in chat. Each difference shows the query, Quoin D's answer and Power BI's.
 
 ## Checked here
 

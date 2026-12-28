@@ -50,6 +50,8 @@ const review=await request({model:reviewModel},'model');eq('cycle',review.graph.
 eq('profile previews',cells.profile.previewRows,cells.trace.reduce((n,t)=>n+(t.preview?.length||0),0));eq('profile scans',cells.profile.scans>0,true)
 eq('duplicate variable',await request({model:m,job:{query:'VAR x = 1 VAR X = 2 RETURN X'}}).then(()=>false,e=>e.message.includes('Duplicate variable')),true)
 const restored=await load([new File([JSON.stringify({version:'quion-d:1',model,query:starterQuery})],'sample.qd')]);eq('snapshot identities and states',restored.model.rels,model.rels);eq('restored query',restored.query,starterQuery)
+const renamed=await load([new File([JSON.stringify({version:'quoin-d:1',model,query:starterQuery})],'new.qd')])
+eq('new and earlier snapshot markers both open',[renamed.model.rels.length,restored.model.rels.length],[model.rels.length,model.rels.length])
 const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['code','amount'],['A',5]]),'Items');const xl=new File([XLSX.write(book,{type:'array',bookType:'xlsx'})],'demo.xlsx');eq('workbook worker',(await load([xl],empty())).sheets[0].table.rows,[['A',5]])
 check('CALCULATE(CALCULATE([S],D[k]=2,REMOVEFILTERS(D[name])),D[name]="Red")',6)
 for(const [q,v] of [['ISBLANK(-BLANK())',true],['ISBLANK(BLANK()||BLANK())',true],['ISBLANK(BLANK()&&BLANK())',true],['ISBLANK(OR(BLANK(),BLANK()))',true],['FALSE()||BLANK()',false],['TRUE()&&BLANK()',false]])check(q,v)
@@ -74,7 +76,7 @@ const defined=run(model,{query:'DEFINE COLUMN Sales[Twice]=Sales[Quantity]*2 EVA
 eq('query columns travel with addressed rows',[defined.extra?.[0]?.name,defined.extra?.[0]?.values.length],['Sales[Twice]',240])
 eq('comparator separates blank, zero and type',compare([{a:0,b:'1'}],[{a:null,b:1}]).length,2)
 eq('comparator tolerance is relative',compare([{a:1000.001}],[{a:1000}],1e-5),[])
-try{verify({version:'quion-d-fixture:1',name:'x',provenance:{kind:'native',source:'y'},model:{tables:[]},cases:[]});eq('native needs its environment',true,false)}catch(e){eq('native needs its environment',e.message.includes('build, compatibility, locale, timeZone'),true)}
+try{verify({version:'quoin-d-fixture:1',name:'x',provenance:{kind:'native',source:'y'},model:{tables:[]},cases:[]});eq('native needs its environment',true,false)}catch(e){eq('native needs its environment',e.message.includes('build, compatibility, locale, timeZone'),true)}
 for(const file of await (await fetch('./fixtures/index.json')).json()){const fixture=await (await fetch('./fixtures/'+file)).json();for(const x of verify(fixture))eq(`${fixture.provenance.kind} · ${x.name}`,x.differences,[])}
 const held=run(model,{measure:'Margin %',rows:['cc1'],columns:['dc1']})
 eq('every cell trace is self contained',held.cells.flat().every(x=>held.trace.slice(x.first,x.end).every((n,i)=>n.id===x.first+i&&(i?n.parent>=x.first&&n.parent<n.id:n.parent===null))),true)

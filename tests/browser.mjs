@@ -61,6 +61,8 @@ try{
  await page.waitForSelector('.resultbar button:has-text("rows")',{timeout:60000}).catch(()=>fail('the check kit query returns rows in the app'))
  expect('the check kit runs in the app',(await page.textContent('.resultbar')).includes(cases.length+' rows'))
  await page.screenshot({path:`shots/${engine}-kit.png`})
+ await page.goto(url);await page.waitForSelector('.matrix td.selected',{timeout:60000})
+ expect('the app is named Quoin D',(await page.title()).startsWith('Quoin D')&&(await page.textContent('header b')).replace(/\s+/g,' ').trim()==='Quoin D')
  for(const [width,height,name,scheme] of [[1280,800,'desktop'],[390,844,'phone'],[1280,800,'dark','dark']]){
   await page.emulateMedia({colorScheme:scheme||'light'})
   await page.setViewportSize({width,height});await page.goto(url)

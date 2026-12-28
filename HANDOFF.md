@@ -1,4 +1,4 @@
-# Next agent · Quion D
+# Next agent · Quoin D
 
 Start with [README](README.md), then [docs/PLAN.md](docs/PLAN.md). Work on a branch; `main` belongs to the owner.
 

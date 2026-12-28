@@ -28,7 +28,7 @@ if(pending.length||blocking.length)throw Error(JSON.stringify([pending,blocking]
 const answer=([id,kind,expr])=>{try{return `${id}\t${run(loaded,{query:`EVALUATE ${row([id,kind,expr]).trim()}`}).results[0].rows[0].value}`}catch(e){return `${id}\tREFUSED: ${e.message}`}}
 const expected=['case\tvalue',...cases.map(answer),...questions.map(answer)].join('\n')+'\n'
 const refused=expected.split('\n').filter(x=>/^[A-PR-Z]\d+\t(REFUSED|ERROR$)/.test(x));if(refused.length)throw Error('Main cases must all answer:\n'+refused.join('\n'))
-const files={'model.tmdl':model+'\n','queries.dax':queries,'questions.dax':open,'queries-in-parts.dax':parts,'quion.tsv':expected}
+const files={'model.tmdl':model+'\n','queries.dax':queries,'questions.dax':open,'queries-in-parts.dax':parts,'quoin.tsv':expected}
 const here=new URL('./kit/',import.meta.url);mkdirSync(here,{recursive:true})
 const stale=[]
 for(const [name,text] of Object.entries(files)){const path=new URL(name,here);if(process.argv.includes('--check')){let held='';try{held=readFileSync(path,'utf8')}catch{}if(held!==text)stale.push(name)}else writeFileSync(path,text)}

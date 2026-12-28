@@ -1,4 +1,4 @@
-# Quion D · standalone delivery plan
+# Quoin D · standalone delivery plan
 
 Scope: DAX only. A small tabular model where the user can follow a number back through the actual calculation. Two workflows: browse metadata without data, or bind local data and evaluate. Absent data never means zero, BLANK or an empty table. The milestones below are acceptance criteria, not declarations of parity.
 

@@ -1,4 +1,4 @@
-# Quion D · DAX lab
+# Quoin D · DAX lab
 
 A local workbench for learning DAX, inspecting a model and explaining matrix results. Not affiliated with Microsoft. Not a substitute for validating business figures in the target engine.
 
@@ -22,7 +22,7 @@ Serve the repository root over localhost or HTTPS with a static server that serv
 - Fixed decimal columns keep four places, up to 900 billion per value, and add exactly in SUM, SUMX and AVERAGE of a column. Other arithmetic is binary.
 - Transition and filter steps list what changed in the filter context.
 - Review shows TMDL, BIM and PBIT inventory: hierarchies, source locations, skipped objects and unread properties. TMDL export is refused if its measures would not reparse.
-- System follows OS appearance. Ink and Paper override it. Only the appearance preference is written to `localStorage` (`quion.d.theme`). Models, queries and traces live in memory. Export `.qd` before closing: version `quion-d:1` stores model, raw data, imported originals when present and query, not UI state or traces. Treat exports as sensitive. The import limit is 8 MiB, including snapshots; a large export may exceed it.
+- System follows OS appearance. Ink and Paper override it. Only the appearance preference is written to `localStorage` (`quoin.d.theme`). Models, queries and traces live in memory. Export `.qd` before closing: version `quion-d:1` stores model, raw data, imported originals when present and query, not UI state or traces. Treat exports as sensitive. The import limit is 8 MiB, including snapshots; a large export may exceed it.
 
 ## Checks
 

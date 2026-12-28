@@ -72,13 +72,13 @@ export async function load(files,model){const f=files[0],ext=f.name.split('.').p
  if(ext==='pbit'){const entries=await traverse(f),bytes=entries.get('DataModelSchema');if(!bytes)throw Error('Unsupported PBIT: missing DataModelSchema');const text=new TextDecoder(bytes[0]===255||bytes[1]===0?'utf-16le':'utf-8').decode(bytes).replace(/\0+$/,'');return normalize(JSON.parse(text),[{name:f.name+'/DataModelSchema',text}],'PBIT')}
  const originals=await Promise.all(files.map(async file=>({name:file.webkitRelativePath||file.name,text:await file.text()})))
  if(ext==='dax')return {query:originals[0].text}
- if(ext==='qd'){const p=JSON.parse(originals[0].text);if(p.version!=='quion-d:1')throw Error('Not a Quion D snapshot');return {model:p.model,query:p.query}}
+ if(ext==='qd'){const p=JSON.parse(originals[0].text);if(!['quoin-d:1','quion-d:1'].includes(p.version))throw Error('Not a Quoin D snapshot');return {model:p.model,query:p.query}}
  return normalize(ext==='tmdl'?tmdl(originals):JSON.parse(originals[0].text),originals)
 }
 export const loss='Measure expressions only. Omits data, columns, relationships, formats, stable IDs, roles, partitions and unsupported metadata. Review snippets, not a model round trip.'
 const layout=x=>{const lines=x.split(/\r?\n/);return lines.some(v=>v.trim())?dedent(lines).replace(/^\n+/,''):''}
 export function render(m,query,type){const q=s=>"'"+s.replaceAll("'","''")+"'",ref=x=>q(x.table)+'['+x.name.replaceAll(']',']]')+']';let text
- if(type==='qd')text=JSON.stringify({version:'quion-d:1',model:m,query})
+ if(type==='qd')text=JSON.stringify({version:'quoin-d:1',model:m,query})
  if(type==='query')text=query
  if(type==='dax')text='// '+loss+'\nDEFINE\n'+m.measures.map(x=>'MEASURE '+ref(x)+' = '+x.expr).join('\n')+'\nEVALUATE ROW("Measures", '+m.measures.length+')'
  if(type==='md')text='# Measure review\n\n'+loss+'\n'+m.measures.map(x=>'\n## '+ref(x)+'\n\n```dax\n'+x.expr+'\n```\n').join('')
@@ -86,4 +86,4 @@ export function render(m,query,type){const q=s=>"'"+s.replaceAll("'","''")+"'",r
  if(type==='tmdl'){const back=new Set(tmdl([{name:'export.tmdl',text}]).model.tables.flatMap(t=>t.measures.map(x=>JSON.stringify([t.name,x.name,layout(x.expression||'')])))),lost=m.measures.filter(x=>!back.has(JSON.stringify([x.table,x.name,layout(x.expr)])));if(lost.length)throw Error('TMDL export refused, would not reparse: '+lost.map(x=>x.name).join(', '))}
  return text
 }
-export function save(m,query,type){download('Quion-D.'+(type==='query'?'dax':type),render(m,query,type))}
+export function save(m,query,type){download('Quoin-D.'+(type==='query'?'dax':type),render(m,query,type))}
