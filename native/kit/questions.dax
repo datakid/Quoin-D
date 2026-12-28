@@ -1,0 +1,68 @@
+EVALUATE
+ROW("case", "Q01", "value", IFERROR(IF(ISBLANK(ABS(BLANK())), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q02", "value", IFERROR(IF(ISBLANK(ROUND(BLANK(), 0)), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q03", "value", IFERROR(IF(ISBLANK(INT(BLANK())), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q04", "value", IFERROR(IF(ISBLANK(CONCATENATEX(FILTER(Sales, FALSE()), Sales[Note])), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q05", "value", IFERROR(VAR v = DATEDIFF(BLANK(), DATE(2025, 1, 1), DAY) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q06", "value", IFERROR(VAR v = CALCULATE([Total Qty], ProductStock[Stock] > 10) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q07", "value", IFERROR(VAR v = CALCULATE(SUMX(VALUES(Sales[CustomerID]), [Total Qty]), FILTER(Sales, Sales[Price] > 5)) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q08", "value", IFERROR(VAR v = CALCULATE(CALCULATE([Total Qty], Sales[CustomerID] = 1), FILTER(Sales, Sales[Price] > 5)) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q09", "value", IFERROR(VAR v = 5 / 0 RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q10", "value", IFERROR(VAR v = DATEDIFF(DATE(2025, 1, 1), DATE(2025, 1, 15), WEEK) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q11", "value", IFERROR(VAR v = SUMX(Sales, Sales[Price] * Sales[Price]) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q12", "value", IFERROR(VAR v = [Price Sum] / 3 RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q13", "value", IFERROR(VAR v = CONCATENATEX(SUMMARIZECOLUMNS(Product[Category], "q", [Total Qty]), Product[Category] & "=" & [q], ";", Product[Category]) RETURN IF(ISBLANK(v), "BLANK", "[" & v & "]"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q14", "value", IFERROR(VAR v = CONCATENATEX(SUMMARIZECOLUMNS(Product[Category], "s", DIVIDE([Total Qty], CALCULATE([Total Qty], ALLSELECTED()))), Product[Category] & "=" & FORMAT([s], "0.###", "en-US"), ";", Product[Category]) RETURN IF(ISBLANK(v), "BLANK", "[" & v & "]"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q15", "value", IFERROR(VAR v = "1" + "2" RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q16", "value", IFERROR(VAR v = IFERROR("a" + 1, 7) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q17", "value", IFERROR(IF(ISERROR(VALUE("abc")), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q18", "value", IFERROR(IF(ISBLANK(COUNTROWS(FILTER(Sales, FALSE()))), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q19", "value", IFERROR(IF(ISBLANK(UPPER(BLANK())), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q20", "value", IFERROR(IF(ISBLANK(LEN(BLANK())), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q21", "value", IFERROR(IF(ISBLANK(""), "TRUE", "FALSE"), "ERROR"))
+
+EVALUATE
+ROW("case", "Q22", "value", IFERROR(VAR v = DATE(2025, 1, 3) - DATE(2025, 1, 1) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+
+EVALUATE
+ROW("case", "Q23", "value", IFERROR(VAR v = FORMAT(DATE(2025, 1, 1) + 1, "yyyy-MM-dd", "en-US") RETURN IF(ISBLANK(v), "BLANK", "[" & v & "]"), "ERROR"))

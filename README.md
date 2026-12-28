@@ -1,4 +1,4 @@
-# Quion D · DAX lab
+# Quoin D · DAX lab
 
 A local workbench for learning DAX, inspecting a model and explaining matrix results. Not affiliated with Microsoft. Not a substitute for validating business figures in the target engine.
 
@@ -12,14 +12,21 @@ Serve the repository root over localhost or HTTPS with a static server that serv
 - Edit a measure or open Query and use Ctrl/⌘ + Enter. Query-local definitions don't replace model measures. Use Model to check relationships and Explorer to inspect column bindings.
 - Import local CSV/TSV or XLSX data, `.dax` queries, `.qd` snapshots or a supported subset of BIM, TMDL and PBIT metadata. Review provides search, reference links, lint and formatting preview. Measure exports are lossy, not deployable model backups.
 - Source rows and trace tables page through every row a step read, up to 2,000,000 row references per job. Validation opens unmatched and duplicate key rows in full.
+- `CALCULATE` accepts a boolean filter over one column, a filter table over one column, or a whole table such as `FILTER(Sales, ...)`. Replacing or removing part of a whole-table filter is refused.
+- `ALLSELECTED` gives totals within the matrix or grouped selection and is refused elsewhere. `GROUPBY` and multi-key `TOPN` work. Date arithmetic is refused; use `DATEDIFF` or `EDATE`.
+- `IN`, `{...}` lists, `DATATABLE` and calculated tables from BIM, PBIT or TMDL work. [native](native/README.md) holds a ready-made comparison with Power BI.
+- BIM and PBIT calculated tables are built once their source data is bound. Calculated columns compute when a query references them.
+- An unbound table, unsupported relationship or failing calculated column refuses only the queries that need it. A one-to-one relationship serves `RELATED` lookups but does not propagate filters.
 - Binding previews samples and types first, and asks which header fills each missing column.
 - Date and date-time values load as ISO text; XLSX dates are read from their serial numbers, so no time zone is involved; time-only cells use 1899-12-30 and elapsed durations stay numbers. Day/month/year, month/day/year and comma decimals load only when chosen while binding. Time zone offsets stay text.
 - Fixed decimal columns keep four places, up to 900 billion per value, and add exactly in SUM, SUMX and AVERAGE of a column. Other arithmetic is binary.
 - Transition and filter steps list what changed in the filter context.
 - Review shows TMDL, BIM and PBIT inventory: hierarchies, source locations, skipped objects and unread properties. TMDL export is refused if its measures would not reparse.
-- System follows OS appearance. Ink and Paper override it. Only the appearance preference is written to `localStorage` (`quion.d.theme`). Models, queries and traces live in memory. Export `.qd` before closing: version `quion-d:1` stores model, raw data, imported originals when present and query, not UI state or traces. Treat exports as sensitive. The import limit is 8 MiB, including snapshots; a large export may exceed it.
+- System follows OS appearance. Ink and Paper override it. Only the appearance preference is written to `localStorage` (`quoin.d.theme`). Models, queries and traces live in memory. Export `.qd` before closing: version `quion-d:1` stores model, raw data, imported originals when present and query, not UI state or traces. Treat exports as sensitive. The import limit is 8 MiB, including snapshots; a large export may exceed it.
 
 ## Checks
+
+[tests/README.md](tests/README.md) says what each test covers and how to run it.
 
 `node tests/static.mjs` rejects code comments and boundary breaks. CI runs `tests/browser.mjs` in Chromium, Firefox and WebKit: the `tests.html` suite, then every tab at desktop and phone width and in the dark theme, with an axe accessibility audit. To run it locally, install `playwright` and `axe-core` in any folder and use `PW_DIR=that-folder node tests/browser.mjs chromium`. Reference cases live in [fixtures](fixtures/README.md).
 

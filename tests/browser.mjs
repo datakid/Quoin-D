@@ -2,6 +2,7 @@ import {createServer} from 'node:http'
 import {readFile,mkdir} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {extname,resolve,sep} from 'node:path'
+import {cases} from '../native/spec.mjs'
 const require=createRequire(resolve(process.env.PW_DIR||'.','package.json')),engine=process.argv[2]||'chromium'
 const playwright=require(process.env.CHROME_PATH?'playwright-core':'playwright'),root=process.cwd(),{source:axe}=require('axe-core')
 const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.woff2':'font/woff2'}
@@ -46,6 +47,22 @@ try{
  await page.waitForSelector('#tabs button[aria-current="page"]:has-text("Model"), #tabs button.active:has-text("Model")',{timeout:5000}).catch(()=>{})
  await page.click('#tabs button:has-text("Matrix")');await page.waitForSelector('.matrix td.selected',{timeout:60000})
  expect('mapped headers rebind the same column',(await page.textContent('.matrix td.selected'))==='55,750')
+ await page.goto(url);await page.waitForSelector('.matrix td.selected',{timeout:60000})
+ const long='Ledger_'+'x'.repeat(60),shape={model:{tables:[{name:long,columns:[{name:'A very long column name that must not wrap the type beside it',dataType:'double'}]},{name:'AutoDates',isHidden:true,columns:[{name:'Date',dataType:'dateTime'}]},{name:'Other',columns:[{name:'x',dataType:'int64'}]}]}}
+ page.once('dialog',d=>d.accept());await page.setInputFiles('#file',{name:'Shape.bim',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shape))});await page.waitForTimeout(1200);await page.click('#tabs button:has-text("Model")')
+ expect('hidden tables are folded away',(await page.locator('.card').count())===2&&(await page.textContent('#left')).includes('Hidden tables · 1'))
+ expect('long names stay inside their card',await page.evaluate(()=>[...document.querySelectorAll('.card')].every(c=>c.scrollWidth<=c.clientWidth+1)))
+ await audit(page,'long names');await page.screenshot({path:`shots/${engine}-shape.png`})
+ await page.click('button:has-text("Show hidden")');expect('hidden tables can be shown',(await page.locator('.card').count())===3)
+ expect('missing data is grouped',(await page.textContent('#right')).includes('3 tables have no data'))
+ await page.goto(url);await page.waitForSelector('.matrix td.selected',{timeout:60000})
+ page.once('dialog',d=>d.accept());await page.setInputFiles('#file','native/kit/model.tmdl');await page.waitForTimeout(1500)
+ await page.setInputFiles('#file','native/kit/queries.dax');await page.waitForSelector('button:has-text("Run query")',{timeout:10000});await page.click('button:has-text("Run query")')
+ await page.waitForSelector('.resultbar button:has-text("rows")',{timeout:60000}).catch(()=>fail('the check kit query returns rows in the app'))
+ expect('the check kit runs in the app',(await page.textContent('.resultbar')).includes(cases.length+' rows'))
+ await page.screenshot({path:`shots/${engine}-kit.png`})
+ await page.goto(url);await page.waitForSelector('.matrix td.selected',{timeout:60000})
+ expect('the app is named Quoin D',(await page.title()).startsWith('Quoin D')&&(await page.textContent('header b')).replace(/\s+/g,' ').trim()==='Quoin D')
  for(const [width,height,name,scheme] of [[1280,800,'desktop'],[390,844,'phone'],[1280,800,'dark','dark']]){
   await page.emulateMedia({colorScheme:scheme||'light'})
   await page.setViewportSize({width,height});await page.goto(url)

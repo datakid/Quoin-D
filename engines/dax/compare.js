@@ -1,6 +1,6 @@
 import {bind} from './model.js'
 import {run} from './run.js'
-export const version='quion-d-fixture:1'
+export const version='quoin-d-fixture:1'
 export function build(spec){
  const tables=spec.tables.map((t,i)=>bind(t.name,{columns:t.columns,rows:t.rows},'t'+i))
  const field=name=>{const hit=tables.flatMap(t=>t.cols.map(c=>[`${t.name}[${c.name}]`,c.id])).find(x=>x[0]===name);if(!hit)throw Error('Unknown fixture column: '+name);return hit[1]}
