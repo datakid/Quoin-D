@@ -26,6 +26,8 @@ Serve the repository root over localhost or HTTPS with a static server that serv
 
 ## Checks
 
+[tests/README.md](tests/README.md) says what each test covers and how to run it.
+
 `node tests/static.mjs` rejects code comments and boundary breaks. CI runs `tests/browser.mjs` in Chromium, Firefox and WebKit: the `tests.html` suite, then every tab at desktop and phone width and in the dark theme, with an axe accessibility audit. To run it locally, install `playwright` and `axe-core` in any folder and use `PW_DIR=that-folder node tests/browser.mjs chromium`. Reference cases live in [fixtures](fixtures/README.md).
 
 ## Source map
