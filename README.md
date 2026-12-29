@@ -22,6 +22,7 @@ Serve the repository root over localhost or HTTPS with a static server that serv
 - Fixed decimal columns keep four places, up to 900 billion per value, and add exactly in SUM, SUMX and AVERAGE of a column. Other arithmetic is binary.
 - Transition and filter steps list what changed in the filter context.
 - Review shows TMDL, BIM and PBIT inventory: hierarchies, source locations, skipped objects and unread properties. TMDL export is refused if its measures would not reparse.
+- No native browser pop-ups, tooltips, search clear or resize handles: the app draws its own. Drag the bar under the editor, or focus it and use the arrow keys, to resize it. The system file chooser is still the browser's.
 - System follows OS appearance. Ink and Paper override it. Only the appearance preference is written to `localStorage` (`quoin.d.theme`). Models, queries and traces live in memory. Export `.qd` before closing: version `quion-d:1` stores model, raw data, imported originals when present and query, not UI state or traces. Treat exports as sensitive. The import limit is 8 MiB, including snapshots; a large export may exceed it.
 
 ## Checks
