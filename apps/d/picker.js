@@ -11,8 +11,8 @@ export function select(parent,items,value,change,title,decorate){
  function paint(){
   const [key,text]=items[selected]||['','None']
   trigger.value=String(key)
-  trigger.title=title+': '+text
-  trigger.setAttribute('aria-label',trigger.title)
+  trigger.dataset.tip=title+': '+text
+  trigger.setAttribute('aria-label',trigger.dataset.tip)
   const label=document.createElement('span')
   label.textContent=text
   trigger.replaceChildren(label)
@@ -54,7 +54,7 @@ export function select(parent,items,value,change,title,decorate){
    inner.replaceChildren()
    for(let i=start;i<Math.min(start+15,items.length);i++){
     const item=document.createElement('div'),text=items[i][1]
-    item.id=id+'-'+i;item.textContent=text;item.title=text;item.style.top=i*32+'px'
+    item.id=id+'-'+i;item.textContent=text;item.dataset.tip=text;item.style.top=i*32+'px'
     item.setAttribute('role','option');item.setAttribute('aria-selected',String(i===selected))
     item.setAttribute('aria-posinset',i+1);item.setAttribute('aria-setsize',items.length)
     item.classList.toggle('cursor',i===active)

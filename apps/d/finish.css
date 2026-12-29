@@ -18,3 +18,16 @@ nav button.active,nav button.active:hover{color:var(--fg);background:var(--tint)
 .mapping details{margin-top:8px}.mapping summary{cursor:pointer;color:var(--muted)}
 summary .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card{min-width:240px;max-width:380px}.card summary>*,#left summary>*{flex-shrink:0}.card summary>.name,#left summary>.name{flex-shrink:1}.card .pair>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .pair>:last-child{white-space:nowrap}details.group summary{cursor:pointer;color:var(--muted)}
 details.group summary{height:auto;white-space:normal;padding:4px 0}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+textarea{resize:none;min-height:180px}
+#grip{height:7px;margin:-4px 0 -3px;cursor:row-resize;touch-action:none;position:relative;z-index:4}
+#grip:after{content:'';position:absolute;left:calc(50% - 18px);top:2px;width:36px;height:3px;background:var(--line)}
+#grip:hover:after,#grip:focus-visible:after{background:var(--bar)}
+#tip{position:fixed;z-index:100;max-width:min(420px,90vw);padding:6px 9px;background:var(--fg);color:var(--bg);font:12px/1.45 Mono;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;border-radius:2px;margin:0}
+#ask{padding:18px;border:1px solid var(--line);border-radius:2px;background:var(--soft);color:var(--fg);width:min(400px,92vw);font:15px Plex}
+#ask::backdrop{background:#080706a8}
+#ask p{margin:0 0 16px;overflow-wrap:anywhere}
+#ask .actions{display:flex;justify-content:flex-end;gap:8px}
+.search .clear{position:absolute;right:4px;border:0;background:none;color:var(--muted);min-height:22px;padding:0 6px;font-size:16px}
+.search{position:relative}
+#search{padding-right:30px}
