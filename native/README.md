@@ -1,10 +1,11 @@
 # Check Quoin D against Power BI
 
-The model and its rows are inside one script, so there are no data files to load and nothing to refresh.
+The model and its rows are inside one script, so there are no data files to load. Power BI still has to calculate the tables once after you apply it.
 
 | File in `kit/` | What it is |
 |---|---|
 | `model.tmdl` | Five small tables, five relationships, three measures |
+| `check.dax` | Row counts, to confirm the tables were calculated |
 | `queries.dax` | 168 cases, covering every function the app recognizes, returned as one table |
 | `queries-in-parts.dax` | The same cases in blocks of 20, if the single query fails |
 | `questions.dax` | 23 cases where Quoin D refuses or is unsure |
@@ -15,13 +16,12 @@ The model and its rows are inside one script, so there are no data files to load
 1. Open a blank report.
 2. Open **TMDL view**. If you do not see it, turn it on under Options, Preview features, and restart.
 3. Paste all of `model.tmdl` and select **Apply**.
-4. Open **DAX query view**, paste `queries.dax` and select **Run**.
-5. Copy the whole result grid into a text file named `results.tsv`.
-6. In the same view, paste `questions.dax`. Highlight one `EVALUATE` block at a time and run it. Add each row to `questions.tsv`. If one fails, add its ID, a tab, then `ERROR:` and the message.
+4. **Select Refresh now** on the bar that says calculated objects need to be refreshed (or Home, Refresh). Wait until the warning triangles next to the tables are gone.
+5. Open **DAX query view** and run `check.dax`. It must show Product 4, ProductStock 4, Customer 3, Days 4, Sales 6. If it does not, stop and send the message.
+6. Paste `queries.dax` and select **Run**. Copy the whole result grid into a text file named `results.tsv`.
+7. In the same view, paste `questions.dax`. Highlight one `EVALUATE` block at a time and run it. Add each row to `questions.tsv`. If one fails, add its ID, a tab, then `ERROR:` and the message.
 
 A case that fails at run time shows `ERROR`. If the whole query is rejected instead, the message names the problem: run `queries-in-parts.dax` one block at a time, skip the failing block and send me the message.
-
-If a table is empty after step 3, select **Refresh** once.
 
 Microsoft says TMDL scripts can also be applied to a model in the Power BI service, which needs a work or school account. This kit has not been tried there.
 

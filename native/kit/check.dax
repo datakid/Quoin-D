@@ -1,0 +1,2 @@
+EVALUATE
+ROW("Product", COUNTROWS(Product), "ProductStock", COUNTROWS(ProductStock), "Customer", COUNTROWS(Customer), "Days", COUNTROWS(Days), "Sales", COUNTROWS(Sales))
