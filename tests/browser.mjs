@@ -17,7 +17,10 @@ await mkdir('shots',{recursive:true})
 const browser=await playwright[engine].launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']}:{})
 try{
  const page=await browser.newPage({timezoneId:'Africa/Cairo'})
- page.on('pageerror',e=>fail('page error: '+e.message))
+ let loads=0;const dropped=[]
+ page.on('framenavigated',frame=>{if(frame===page.mainFrame())loads++})
+ page.on('requestfailed',r=>dropped.push(`load ${loads} ${r.url().replace(url,'')} ${r.failure()?.errorText}`))
+ page.on('pageerror',e=>fail(`page error on load ${loads} at ${page.url().replace(url,'/')}: ${e.message} | dropped: ${dropped.slice(-6).join('; ')||'none'}`))
  page.on('dialog',d=>{fail('native browser pop-up: '+d.message());d.dismiss()})
  await page.goto(url+'tests.html')
  await page.waitForSelector('#log.done',{state:'attached',timeout:120000})
