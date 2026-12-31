@@ -205,4 +205,31 @@ export const questions=[
  ['Q22','n','DATE(2025, 1, 3) - DATE(2025, 1, 1)'],
  ['Q23','t','FORMAT(DATE(2025, 1, 1) + 1, "yyyy-MM-dd", "en-US")']
 ]
+export const followups=[
+ ['P01','n','DATEDIFF(DATE(2025, 1, 4), DATE(2025, 1, 5), WEEK)'],
+ ['P02','n','DATEDIFF(DATE(2025, 1, 1), BLANK(), DAY)'],
+ ['P03','n','CALCULATE(SUMX(ALL(Sales[CustomerID]), [Total Qty]), Customer[Region] = "North")'],
+ ['P04','n','SUMX(Sales, CALCULATE(COUNTROWS(Customer)))'],
+ ['P05','n','AVERAGE(Sales[Price])'],
+ ['P06','n','VAR.S(Sales[Price])'],
+ ['P07','n','ROUNDUP(0.1 + 0.2, 1)'],
+ ['P08','b','ISBLANK(ROUNDUP(BLANK(), 0))'],
+ ['P09','b','ISBLANK(ROUNDDOWN(BLANK(), 0))'],
+ ['P10','b','ISBLANK(TRUNC(BLANK()))'],
+ ['P11','b','ISBLANK(SIGN(BLANK()))'],
+ ['P12','b','ISBLANK(SQRT(BLANK()))'],
+ ['P13','b','ISBLANK(LOWER(BLANK()))'],
+ ['P14','b','ISBLANK(LEFT(BLANK(), 1))'],
+ ['P15','b','ISBLANK(TRIM(BLANK()))'],
+ ['P16','n','-5 / 0'],
+ ['P17','t','FORMAT(BLANK() + DATE(2025, 1, 1), "yyyy-MM-dd", "en-US")'],
+ ['P18','t','FORMAT(DATE(2025, 1, 1) - BLANK(), "yyyy-MM-dd", "en-US")'],
+ ['P19','n','CALCULATE([Total Qty], ProductStock[Stock] < 10)'],
+ ['P20','n','CALCULATE(SUM(ProductStock[Stock]), Product[Category] = "Home")']
+]
+export const known={
+ X02:'Power BI shows the casing it stored first for text that differs only by case',
+ Q06:'Filtering across a one-to-one relationship is held back by the plan until approved',
+ Q10:'The first day of a DATEDIFF week is not settled by this case'
+}
 export const encode=(kind,expr)=>`IFERROR(${kind==='b'?`IF(${expr}, "TRUE", "FALSE")`:`VAR v = ${expr} RETURN IF(ISBLANK(v), "BLANK", ${kind==='n'?'FORMAT(v, "0.######", "en-US")':'"[" & v & "]"'})`}, "ERROR")`

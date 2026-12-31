@@ -41,4 +41,4 @@ Use `firefox` or `webkit` in place of `chromium` for the other engines. Screensh
 
 ## Comparing with Power BI
 
-These tests only show the app agrees with its own expectations. To compare with a real engine, follow [native](../native/README.md). No result has been compared with Power BI yet.
+These tests only show the app agrees with its own expectations. To compare with a real engine, follow [native](../native/README.md). `native/powerbi.tsv` holds results captured on 30 December 2026, and `node native/build.mjs --check` fails if the app stops matching them.

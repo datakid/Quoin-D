@@ -12,6 +12,8 @@ The owner plans to run [native](native/README.md) in Power BI. Turn each differe
 
 TMDL import was checked against output from Microsoft's serializer, and the app's TMDL export reads back with it.
 
+Power BI results for 191 cases are in `native/powerbi.tsv`; CI holds the app to them. Waiting on `native/kit/followup.dax`, and on the owner's decision about one-to-one filtering.
+
 ## Next
 
 1. Native fixtures from the owner (see [fixtures](fixtures/README.md)). D1 and D2 cannot close without them.

@@ -35,6 +35,16 @@ A tab-separated or CSV copy works, with or without row numbers. Or send both fil
 
 ## Checked here
 
-Microsoft's own TMDL serializer (Tabular Object Model, on Linux) reads `model.tmdl` with the intended column types and relationships and reports no validation errors. No DAX has run in a Microsoft engine.
+Microsoft's own TMDL serializer (Tabular Object Model, on Linux) reads `model.tmdl` with the intended column types and relationships and reports no validation errors. `powerbi.tsv` holds the results from Power BI Desktop on 30 December 2026. 188 of 191 match. The build version and locale were not recorded.
+
+| Case | Difference |
+|---|---|
+| `X02` | Power BI shows the casing it stored first for text that differs only by case |
+| `Q06` | Filtering across a one-to-one relationship is held back by the plan until approved |
+| `Q10` | The case does not show which day starts a `DATEDIFF` week |
+
+## Follow-up
+
+`kit/followup.dax` asks 20 more questions in one query. With the model already loaded and refreshed, run it and send the grid.
 
 Run `node native/build.mjs` after changing `spec.mjs`. CI fails if `kit/` is stale.

@@ -1,0 +1,24 @@
+EVALUATE
+UNION(
+    ROW("case", "P01", "value", IFERROR(VAR v = DATEDIFF(DATE(2025, 1, 4), DATE(2025, 1, 5), WEEK) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P02", "value", IFERROR(VAR v = DATEDIFF(DATE(2025, 1, 1), BLANK(), DAY) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P03", "value", IFERROR(VAR v = CALCULATE(SUMX(ALL(Sales[CustomerID]), [Total Qty]), Customer[Region] = "North") RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P04", "value", IFERROR(VAR v = SUMX(Sales, CALCULATE(COUNTROWS(Customer))) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P05", "value", IFERROR(VAR v = AVERAGE(Sales[Price]) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P06", "value", IFERROR(VAR v = VAR.S(Sales[Price]) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P07", "value", IFERROR(VAR v = ROUNDUP(0.1 + 0.2, 1) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P08", "value", IFERROR(IF(ISBLANK(ROUNDUP(BLANK(), 0)), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P09", "value", IFERROR(IF(ISBLANK(ROUNDDOWN(BLANK(), 0)), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P10", "value", IFERROR(IF(ISBLANK(TRUNC(BLANK())), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P11", "value", IFERROR(IF(ISBLANK(SIGN(BLANK())), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P12", "value", IFERROR(IF(ISBLANK(SQRT(BLANK())), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P13", "value", IFERROR(IF(ISBLANK(LOWER(BLANK())), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P14", "value", IFERROR(IF(ISBLANK(LEFT(BLANK(), 1)), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P15", "value", IFERROR(IF(ISBLANK(TRIM(BLANK())), "TRUE", "FALSE"), "ERROR")),
+    ROW("case", "P16", "value", IFERROR(VAR v = -5 / 0 RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P17", "value", IFERROR(VAR v = FORMAT(BLANK() + DATE(2025, 1, 1), "yyyy-MM-dd", "en-US") RETURN IF(ISBLANK(v), "BLANK", "[" & v & "]"), "ERROR")),
+    ROW("case", "P18", "value", IFERROR(VAR v = FORMAT(DATE(2025, 1, 1) - BLANK(), "yyyy-MM-dd", "en-US") RETURN IF(ISBLANK(v), "BLANK", "[" & v & "]"), "ERROR")),
+    ROW("case", "P19", "value", IFERROR(VAR v = CALCULATE([Total Qty], ProductStock[Stock] < 10) RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR")),
+    ROW("case", "P20", "value", IFERROR(VAR v = CALCULATE(SUM(ProductStock[Stock]), Product[Category] = "Home") RETURN IF(ISBLANK(v), "BLANK", FORMAT(v, "0.######", "en-US")), "ERROR"))
+)
+ORDER BY [case]
