@@ -1,0 +1,31 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.0
+      - run: '"$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium'
+      - run: PW_DIR="$RUNNER_TEMP/pw" node tests/package.mjs dist/quoin-d
+      - run: cd dist && zip -qr "quoin-d-$GITHUB_REF_NAME.zip" quoin-d
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "dist/quoin-d-$GITHUB_REF_NAME.zip" --prerelease --verify-tag --title "Quoin D $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
