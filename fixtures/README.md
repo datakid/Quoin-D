@@ -8,7 +8,7 @@
 | `internal` | Worked by hand from the fixture's rows. Guards invariants only. |
 | `native` | Captured from a target engine. Requires `source`, `build`, `compatibility`, `locale` and `timeZone`. |
 
-No native fixtures are bundled. Never produce expected values by running this evaluator.
+No fixture here is native. Power BI results for the check kit are in [native](../native/README.md). Never produce expected values by running this evaluator.
 
 ## Adding a native fixture
 
