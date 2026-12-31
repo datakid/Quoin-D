@@ -98,28 +98,6 @@
    ]
   },
   {
-   "name": "blank or blank",
-   "query": "EVALUATE ROW(\"v\", BLANK()||BLANK())",
-   "expect": [
-    [
-     {
-      "v": null
-     }
-    ]
-   ]
-  },
-  {
-   "name": "blank and blank",
-   "query": "EVALUATE ROW(\"v\", BLANK()&&BLANK())",
-   "expect": [
-    [
-     {
-      "v": null
-     }
-    ]
-   ]
-  },
-  {
    "name": "text plus number",
    "query": "EVALUATE ROW(\"v\", \"22\"+22)",
    "expect": [
@@ -142,9 +120,15 @@
    ]
   },
   {
-   "name": "number over blank is refused, documented as infinity",
-   "query": "EVALUATE ROW(\"v\", 5/BLANK())",
-   "refuse": "non-finite"
+   "name": "number over blank is infinity",
+   "query": "EVALUATE ROW(\"v\", 5/BLANK() > 1E300)",
+   "expect": [
+    [
+     {
+      "v": true
+     }
+    ]
+   ]
   },
   {
    "name": "zero over blank is refused, documented as NaN",

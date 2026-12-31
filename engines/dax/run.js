@@ -43,21 +43,19 @@ export function run(model,job){
   profile.scans++;profile.inputRows+=rows.length
   if(unknown&&c.active.some(e=>e.b.t===t&&e.missing.length))rows=[...rows,Object.fromEntries(t.cols.map(x=>[x.id,null]))]
   for(const {column,values} of direct)rows=rows.filter(r=>values.has(key(r[column])))
-  for(const k of rowKeys(c,t)){const values=c.filters.get(k);rows=rows.filter(r=>values.has(identity(t,r)))}
+  for(const k of rowKeys(c,t))for(const part of c.filters.get(k))rows=rows.filter(r=>part.set.has(identity(r,part.columns)))
   for(const {edge,column,values} of links)rows=rows.filter(r=>{const v=edge.join(r[column]);return values.has(edge.map.has(v)?v:null)})
   mem.set(id,rows);return rows
  }
  function columnRows(x,c,unknown=true){ensure(x);return visible(cols.get(x.id).t,c,unknown).map(r=>r[x.id])}
  let trace=[],contexts=[],contextMap=new WeakMap,parent=null,enabled=false,steps=0,samples=0
- function context(c){if(contextMap.has(c))return contextMap.get(c);const id=contexts.length;contextMap.set(c,id);contexts.push({filters:[...c.filters].map(([id,v])=>id[0]==='#'||id[0]==='~'?[heldTable(id).name+' rows',[v.size+' allowed']]:[label(id),[...v]]),rows:c.rows.map(format),paths:c.active.map(e=>label(e.b.id)+' → '+label(e.a.id))});return id}
+ function context(c){if(contextMap.has(c))return contextMap.get(c);const id=contexts.length;contextMap.set(c,id);contexts.push({filters:[...c.filters].map(([id,v])=>id[0]==='#'||id[0]==='~'?[heldTable(id).name+' rows',v.map(p=>p.set.size+' allowed')]:[label(id),[...v]]),rows:c.rows.map(format),paths:c.active.map(e=>label(e.b.id)+' → '+label(e.a.id))});return id}
  function log(name,c,n,extra={}){if(!enabled)return null;if(++steps>80000)fail('Trace budget exceeded; narrow selection',n);const a={id:trace.length,parent,name,context:context(c),span:n?.span,source:n?.src,...extra};if(a.output!=null)a.delta=changes(contexts[a.context],contexts[a.output]);trace.push(a);return a}
  const located=new WeakMap;let indexed=0
  function locate(rows){if(located.has(rows))return located.get(rows);const first=origin.get(rows[0]);if(!first||indexed+rows.length>2000000)return {};const at=new Uint32Array(rows.length);for(let i=0;i<rows.length;i++){const o=origin.get(rows[i]);if(o?.[0]!==first[0])return {};at[i]=o[1]}indexed+=rows.length;const out={table:first[0],at};located.set(rows,out);return out}
  function snapshot(rows){const size=Math.min(100,rows.length),kept=samples+size<=180000;if(kept)samples+=size;profile.previewRows=samples;return {count:rows.length,preview:kept?rows.slice(0,100).map(format):[],...locate(rows)}}
  function transition(c,n){if(!c.rows.length)return c
-  let out={...c,rows:[],moved:c.moved||c.rows.length>0};for(const r of c.rows){const wide=related(r,c),entries=Object.entries(wide);for(const [id,v] of entries){if(!cols.has(id))fail('Transition without lineage: '+label(id),n);out=set(out,id,[v]);override(out.filters,id)}
-   for(const k of [...out.filters.keys()])if(k[0]==='#'){const t=byId(k.slice(1)),data=t.cols.filter(x=>!x.expr),carried=data.filter(x=>Object.hasOwn(r,x.id)).length;if(!carried)continue;if(carried<data.length)fail('Iterating some columns of a table that has a table filter is not supported',n);out.filters.delete(k);for(const other of [...out.filters.keys()])if(other[0]==='~'&&other.slice(1).split('|')[0]===t.id)out.filters.delete(other)}
-  }
+  let out={...c,rows:[],moved:c.moved||c.rows.length>0};for(const r of c.rows){const full=c.active.filter(e=>Object.hasOwn(r,e.a.id)).every(e=>dataColumns(e.a.t).every(id=>Object.hasOwn(r,id))),entries=Object.entries(full?related(r,c):r);for(const [id,v] of entries){if(!cols.has(id))fail('Transition without lineage: '+label(id),n);out=set(out,id,[v]);project(out.filters,id)}}
   log('Context transition',c,n,{output:context(out)});return out
  }
  function partner(r,x,n){const home=cols.get(x.id).t,found=blocked.filter(e=>e.lookup).flatMap(({a,b,lookup})=>[[a,b,lookup.b],[b,a,lookup.a]]).filter(([near,far])=>far.t===home&&Object.hasOwn(r,near.id));if(found.length!==1)fail('RELATED needs active many-to-one path',n);const [near,,held]=found[0],at=held.get(key(r[near.id]));return at===undefined?null:data.get(home)[at][x.id]??null}
@@ -68,29 +66,31 @@ export function run(model,job){
   }catch(e){const message=`Calculated column ${label(x.id)}: ${e.message.replace(/^Calculated column [^:]+: /,'')}`;if(!/budget/i.test(e.message))x.failed=message;e.message=message;throw e}finally{computing.delete(x.id);enabled=traced}
  }
  function ev(n,c){const old=parent,a=n.k==='lit'?null:log(n.k==='ref'?'['+n.name+']':n.name||n.op||'VAR',c,n);if(a)parent=a.id
-  try{const v=evaluate(n,c);if(v===undefined||typeof v==='number'&&!Number.isFinite(v))fail('Unsupported non-finite or missing result: '+(n.name||n.op),n);if(a){a.type=Array.isArray(v)?'table':v===null?'blank':typeof v;if(Array.isArray(v))Object.assign(a,snapshot(v));else a.value=v}return v}
+  try{const v=evaluate(n,c);if(v===undefined||Number.isNaN(v))fail('Unsupported non-finite or missing result: '+(n.name||n.op),n);if(a){a.type=Array.isArray(v)?'table':v===null?'blank':typeof v;if(Array.isArray(v))Object.assign(a,snapshot(v));else a.value=v}return v}
   catch(e){if(!e.span){e.span=n.span;e.source=n.src}throw e}finally{parent=old}
  }
  function tab(n,c){const v=ev(n,c);if(!Array.isArray(v))fail('Expected table',n);return v}
  const val=(n,c)=>scalar(ev(n,c),n)
  function remove(c,args,n){let ids=[],gone=null;if(!args.length)return {...c,filters:new Map}
-  if(args[0].k==='name'&&args.length===1){gone=[...expand(table(args[0].name,n),c)];ids=gone.flatMap(t=>t.cols.map(x=>x.id))}else {ids=args.map(x=>col(x).id);if(new Set(ids.map(id=>cols.get(id).t)).size>1)fail('Expected columns from one table',n);if(c.filters.has('#'+cols.get(ids[0]).t.id))fail('Cannot remove one column from a table filter',n)}
-  const filters=new Map(c.filters);ids.forEach(id=>filters.delete(id));if(gone){const names=gone.map(t=>t.id);for(const k of [...filters.keys()])if(k[0]==='#'&&names.includes(k.slice(1))||k[0]==='~'&&k.slice(1).split('|').some(id=>names.includes(id)))filters.delete(k)}return {...c,filters}
+  if(args[0].k==='name'&&args.length===1){gone=[...expand(table(args[0].name,n),c)];ids=gone.flatMap(t=>t.cols.map(x=>x.id))}else {ids=args.map(x=>col(x).id);if(new Set(ids.map(id=>cols.get(id).t)).size>1)fail('Expected columns from one table',n)}
+  const filters=new Map(c.filters);ids.forEach(id=>filters.delete(id));if(!gone)ids.forEach(id=>project(filters,id));if(gone){const names=gone.map(t=>t.id);for(const k of [...filters.keys()])if(k[0]==='#'&&names.includes(k.slice(1))||k[0]==='~'&&k.slice(1).split('|').some(id=>names.includes(id)))filters.delete(k)}return {...c,filters}
  }
  function selection(c,args,n){if(c.rows.length||c.moved)fail('ALLSELECTED inside an iterator or after context transition is not supported',n)
   const ids=!args.length?[...c.filters.keys()]:args[0].k==='name'&&args.length===1?[...expand(table(args[0].name,n),c)].flatMap(t=>t.cols.map(x=>x.id)):args.map(x=>col(x).id),shadow=c.shadow;if([...c.filters.keys()].some(k=>k[0]==='#'||k[0]==='~'))fail('ALLSELECTED cannot be combined with a table filter',n)
   const filters=new Map(c.filters);for(const id of ids){const now=c.filters.get(id),outer=shadow?.base.get(id),grouped=shadow?.grouped.get(id);if(now!==undefined&&now!==(grouped??outer))fail('ALLSELECTED after another filter on the same column is not supported',n);if(outer===undefined)filters.delete(id);else filters.set(id,outer)}return {...c,filters}
  }
  function except(c,a){const home=a.args[0].k==='name'?table(a.args[0].name,a):fail('ALLEXCEPT starts with a table',a),reach=[...expand(home,c)],kept=new Set(a.args.slice(1).map(x=>{const y=col(x);if(!reach.includes(cols.get(y.id).t))fail('ALLEXCEPT column is not related to its table',x);return y.id}))
-  if(tableFiltered(c,reach))fail('ALLEXCEPT cannot be combined with a table filter',a);const filters=new Map(c.filters);for(const t of reach)for(const x of t.cols)if(!kept.has(x.id))filters.delete(x.id);return {...c,filters}
+  const filters=new Map(c.filters);for(const t of reach)for(const x of t.cols)if(!kept.has(x.id)){filters.delete(x.id);project(filters,x.id)}return {...c,filters}
  }
  const identities=new WeakMap,aggregates=new Set('SUM AVERAGE COUNT COUNTA COUNTBLANK COUNTROWS DISTINCTCOUNT DISTINCTCOUNTNOBLANK MEDIAN PRODUCT VALUES DISTINCT ALL SELECTEDVALUE HASONEVALUE LOOKUPVALUE SUMX MINX MAXX AVERAGEX COUNTX COUNTAX PRODUCTX MEDIANX CONCATENATEX RANKX EARLIER EARLIEST'.split(' '))
  const tables=new Set('FILTER VALUES DISTINCT TREATAS SUMMARIZE UNION EXCEPT INTERSECT CALCULATETABLE TOPN SELECTCOLUMNS ADDCOLUMNS SUMMARIZECOLUMNS CROSSJOIN GENERATESERIES CALENDAR RELATEDTABLE ALLEXCEPT ROW {}'.split(' '))
  const byId=id=>m.tables.find(t=>t.id===id),heldTable=k=>k[0]==='#'?byId(k.slice(1)):k[0]==='~'?byId(k.split('|')[1]):cols.get(k)?.t
  const rowKeys=(c,t)=>[...c.filters.keys()].filter(k=>k==='#'+t.id||k[0]==='~'&&k.split('|')[1]===t.id)
  const tableFiltered=(c,list)=>[...c.filters.keys()].some(k=>(k[0]==='#'||k[0]==='~')&&list.includes(heldTable(k)))
- function identity(t,r){let held=identities.get(r);if(!held)identities.set(r,held=new Map);let value=held.get(t);if(value===undefined)held.set(t,value=JSON.stringify(t.cols.filter(x=>!x.expr).map(x=>key(r[x.id])??null)));return value}
- function override(filters,id){const t=cols.get(id).t;for(const k of [...filters.keys()])if(k[0]==='~'&&k.split('|')[1]===t.id)filters.delete(k);return t}
+ const projections=new WeakMap,dataColumns=t=>t.cols.filter(x=>!x.expr).map(x=>x.id)
+ function identity(r,columns){let held=identities.get(r);if(!held)identities.set(r,held=new Map);let value=held.get(columns);if(value===undefined)held.set(columns,value=JSON.stringify(columns.map(id=>key(r[id])??null)));return value}
+ function without(t,part,id){let held=projections.get(part);if(!held)projections.set(part,held=new Map);let next=held.get(id);if(next===undefined){const columns=part.columns.filter(x=>x!==id);const blank=Object.fromEntries(part.columns.map(x=>[x,null]));next=columns.length?{columns,set:new Set([...data.get(t),blank].filter(r=>part.set.has(identity(r,part.columns))).map(r=>identity(r,columns)))}:null;held.set(id,next)}return next}
+ function project(filters,id){const home=cols.get(id).t;for(const k of [...filters.keys()])if(k==='#'+home.id||k[0]==='~'&&k.split('|')[1]===home.id){const parts=filters.get(k);if(!parts.some(p=>p.columns.includes(id)))continue;const next=parts.map(p=>p.columns.includes(id)?without(byId(home.id),p,id):p).filter(Boolean);if(next.length)filters.set(k,next);else filters.delete(k)}}
  function lineage(a){if(a.k!=='call')return null;if(['VALUES','DISTINCT','ALL'].includes(a.name))return a.args.length===1&&a.args[0].table?col(a.args[0]):null;if(a.name==='FILTER')return lineage(a.args[0]);if(['TREATAS','SUMMARIZE'].includes(a.name))return a.args.length===2?col(a.args[1]):null;return null}
  function source(a){if(a.k==='name')return find(m.tables,a.name);if(a.k==='call'&&a.name==='FILTER')return source(a.args[0]);if(a.k==='call'&&a.name==='ALL'&&a.args[0].k==='name')return find(m.tables,a.args[0].name);return null}
  function naked(x,out,n){if(!x)return out;if(x.k==='ref'){if(!x.table||!find(table(x.table,x).cols,x.name))fail('A filter expression cannot use a measure; use FILTER',x);out.add(col(x))}else if(x.k==='op'){naked(x.x,out,n);if(x.op!=='IN')naked(x.y,out,n)}else if(x.k==='unary')naked(x.x,out,n);else if(x.k==='call'){if(x.name==='CALCULATE')fail('Unsupported CALCULATE predicate',x);if(!aggregates.has(x.name)&&!(['MIN','MAX'].includes(x.name)&&x.args.length===1))for(const y of x.args)naked(y,out,n)}else if(x.k==='let')fail('Unsupported CALCULATE predicate',x);return out}
@@ -117,14 +117,13 @@ export function run(model,job){
   const mine=new Set
   if(whole.length){const filters=new Map(out.filters),reaches=whole.map(x=>[...expand(x.t,out)])
    for(const [i,{keep}] of whole.entries())if(!keep){for(const t of reaches[i])for(const x of t.cols)filters.delete(x.id);for(const k of [...filters.keys()])if(k[0]==='#'&&reaches[i].includes(heldTable(k))||k[0]==='~'&&(reaches[i].includes(heldTable(k))||reaches[i].includes(byId(k.slice(1).split('|')[0]))))filters.delete(k)}
-   const put=(k,values)=>{const old=filters.get(k);filters.set(k,old?new Set([...old].filter(x=>values.has(x))):values)}
-   for(const [i,{t,rows,a}] of whole.entries()){const prev=out,wide=rows.map(r=>related(r,out));put('#'+t.id,new Set(rows.map(r=>identity(t,r))));for(const d of reaches[i]){mine.add(d);if(d!==t)put(`~${t.id}|${d.id}`,new Set(wide.map(r=>identity(d,r))))}
+   const put=(k,table,rows)=>{const columns=dataColumns(table);filters.set(k,[...filters.get(k)||[],{columns,set:new Set(rows.map(r=>identity(r,columns)))}])}
+   for(const [i,{t,rows,a}] of whole.entries()){const prev=out,wide=rows.map(r=>related(r,out));put('#'+t.id,t,rows);for(const d of reaches[i]){mine.add(d);if(d!==t)put(`~${t.id}|${d.id}`,d,wide)}
     out={...out,filters:new Map(filters)};log('Filter table '+t.name,prev,a,{output:context(out)})}
   }
   const replaced=new Set
   for(const {x,values,keep,a} of pred){const prev=out,t=cols.get(x.id).t,adds=keep||mine.has(t)||replaced.has(x.id)
-   if(!adds&&out.filters.has('#'+t.id))fail('Cannot replace one column of a table filter; use KEEPFILTERS',a)
-   out=set(out,x.id,values,adds);if(!adds)override(out.filters,x.id);replaced.add(x.id);log((keep?'Keep ':'Filter ')+label(x.id),prev,a,{output:context(out),values})}
+   out=set(out,x.id,values,adds);if(!adds)project(out.filters,x.id);replaced.add(x.id);log((keep?'Keep ':'Filter ')+label(x.id),prev,a,{output:context(out),values})}
   return n.name==='CALCULATE'?val(n.args[0],out):tab(n.args[0],out)
  }
  function evaluate(n,c){const f=n.name,A=n.args||[],[a,b,d]=A,V=x=>val(x,c)
@@ -156,7 +155,7 @@ export function run(model,job){
   if(f==='EARLIER'||f==='EARLIEST'){const x=col(a),levels=c.rows.filter(r=>Object.hasOwn(r,x.id)),depth=f==='EARLIEST'?0:levels.length-1-(b?num(V(b),b):1);if(!levels[depth])fail(f+' needs an outer row context',n);return levels[depth][x.id]}
   if(f==='EXCEPT'||f==='INTERSECT'){const left=tab(a,c),right=tab(b,c);if(!left.length)return [];if(!right.length)return f==='EXCEPT'?left:[];const shape=ordered(left[0]),other=ordered(right[0]);if(shape.length!==other.length)fail(f+' tables need the same number of columns',n);const tuple=(r,ids)=>JSON.stringify(ids.map(id=>key(r[id]))),seen=new Set(right.map(r=>tuple(r,other)));return left.filter(r=>seen.has(tuple(r,shape))===(f==='INTERSECT'))}
   if(f==='IFERROR'){const held=parent;try{return V(a)}catch(e){if(!e.data)throw e;parent=held;return V(b)}}
-  if(f==='DATEDIFF'){const unit=d.k==='name'?upper(d.name):'',at=x=>{const s=V(x);if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?$/.test(s))fail('DATEDIFF needs two nonblank dates',x);return new Date(s.length===10?s+'T00:00:00Z':s+'Z')},from=at(a),to=at(b),size={DAY:864e5,HOUR:36e5,MINUTE:6e4,SECOND:1e3}[unit],index={YEAR:x=>x.getUTCFullYear(),QUARTER:x=>x.getUTCFullYear()*4+Math.floor(x.getUTCMonth()/3),MONTH:x=>x.getUTCFullYear()*12+x.getUTCMonth()}[unit]||size&&(x=>Math.floor(x.getTime()/size));if(!index)fail('Unsupported DATEDIFF interval: '+(d.name||d.k),d);return index(to)-index(from)}
+  if(f==='DATEDIFF'){const unit=d.k==='name'?upper(d.name):'',at=x=>{const s=V(x);if(s===null&&x===a)return null;if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?$/.test(s))fail('DATEDIFF needs two nonblank dates',x);return new Date(s.length===10?s+'T00:00:00Z':s+'Z')},from=at(a),to=at(b),size={DAY:864e5,HOUR:36e5,MINUTE:6e4,SECOND:1e3}[unit],index={YEAR:x=>x.getUTCFullYear(),QUARTER:x=>x.getUTCFullYear()*4+Math.floor(x.getUTCMonth()/3),MONTH:x=>x.getUTCFullYear()*12+x.getUTCMonth()}[unit]||size&&(x=>Math.floor(x.getTime()/size));if(!index)fail('Unsupported DATEDIFF interval: '+(d.name||d.k),d);return from&&index(to)-index(from)}
   if(f==='CALENDAR'){const day=x=>{const s=V(x);if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d/.test(s))fail('CALENDAR needs two nonblank dates',x);return Date.parse(s.slice(0,10))},from=day(a),to=day(b),count=(to-from)/864e5+1;if(!(count>0&&count<=50000))fail('CALENDAR needs a start on or before the end, within 50,000 days',n);return Array.from({length:count},(_,i)=>({'@Date':new Date(from+i*864e5).toISOString().slice(0,10)}))}
   if(f==='FORMAT'&&d&&!/^en-US$/i.test(String(V(d))))fail('FORMAT supports only the en-US locale',d)
   if(f==='FORMAT'&&/MMM|ddd/.test(String(b.value??''))&&m.culture&&!/^en\b/i.test(m.culture))fail('FORMAT month and day names are supported for English models only',n)
@@ -194,7 +193,8 @@ export function run(model,job){
   }
   if(['MIN','MAX'].includes(f)&&b){const x=V(a),y=V(b);return x===null&&y===null?null:(f==='MIN'?Math.min:Math.max)(num(x,n),num(y,n))}
   if(/^(SUM|MIN|MAX|COUNT|COUNTA|AVERAGE|PRODUCT|MEDIAN)X?$|^(COUNTBLANK|DISTINCTCOUNT|DISTINCTCOUNTNOBLANK|VAR\.[PS]|STDEV\.[PS]|PERCENTILEX?\.(INC|EXC))$/.test(f)){
-   let values,fn=f;if(f.endsWith('X')&&f!=='MAX'||f.startsWith('PERCENTILEX.')){fn=f.replace(/X(?=\.|$)/,'');values=tab(a,c).map(r=>val(b,row(c,r)))}else {const x=col(a),t=cols.get(x.id).t;ensure(x);const rows=visible(t,c);values=rows.map(r=>r[x.id]);if(enabled){const keys=c.active.filter(e=>e.a.t===t).map(e=>[label(e.a.id),distinct(rows.map(r=>r[e.a.id]))]);log(label(x.id),c,a,{...snapshot(rows),keys})}}
+   let values,fn=f;const held=(()=>{const x=f.endsWith('X')&&f!=='MAX'||f.startsWith('PERCENTILEX.')?b:a;return x?.k==='ref'&&x.table?find(find(m.tables,x.table)?.cols||[],x.name)?.type:null})(),currency=v=>held==='decimal'?Math.sign(v)*Math.round(+(Math.abs(v)*1e4).toPrecision(15))/1e4:v
+   if(f.endsWith('X')&&f!=='MAX'||f.startsWith('PERCENTILEX.')){fn=f.replace(/X(?=\.|$)/,'');values=tab(a,c).map(r=>val(b,row(c,r)))}else {const x=col(a),t=cols.get(x.id).t;ensure(x);const rows=visible(t,c);values=rows.map(r=>r[x.id]);if(enabled){const keys=c.active.filter(e=>e.a.t===t).map(e=>[label(e.a.id),distinct(rows.map(r=>r[e.a.id]))]);log(label(x.id),c,a,{...snapshot(rows),keys})}}
    const clean=values.filter(x=>x!==null)
    if(fn==='DISTINCTCOUNT')return distinct(values).length||null;if(fn==='DISTINCTCOUNTNOBLANK')return distinct(clean).length||null
    if(fn==='COUNTBLANK')return values.length?values.length-clean.length:null
@@ -205,12 +205,12 @@ export function run(model,job){
     if(clean.length!==values.length&&(f==='MEDIANX'||f.startsWith('PERCENTILE')))fail(f+': blank interpolation not supported',n)
     const p=fn==='MEDIAN'?0.5:V(d||b),k=fn.endsWith('EXC')?p*(clean.length+1)-1:p*(clean.length-1)
     if(typeof p!=='number'||p<0||p>1||k<0||k>clean.length-1)fail('Invalid percentile: '+f,n)
-    clean.sort((x,y)=>x-y);const i=Math.floor(k);return clean[i]+(k-i)*(clean[Math.ceil(k)]-clean[i])
+    clean.sort((x,y)=>x-y);const i=Math.floor(k);return currency(clean[i]+(k-i)*(clean[Math.ceil(k)]-clean[i]))
    }
    if(/^(VAR|STDEV)\./.test(fn)){
     if(clean.length<2)fail(f+' requires two nonblank values',n)
     const mean=clean.reduce((a,b)=>a+b,0)/clean.length,variance=clean.reduce((sum,x)=>sum+(x-mean)**2,0)/(clean.length-Number(fn.endsWith('S')))
-    return fn.startsWith('VAR')?variance:Math.sqrt(variance)
+    return fn.startsWith('VAR')?variance:currency(Math.sqrt(variance))
    }
    if(fn==='PRODUCT')return clean.reduce((a,b)=>a*b,1)
    const source=f.endsWith('X')?b:a,fixed=source?.k==='ref'&&source.table&&find(find(m.tables,source.table)?.cols||[],source.name)?.type==='decimal'

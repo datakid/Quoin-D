@@ -5,8 +5,10 @@ const months=['January','February','March','April','May','June','July','August',
 const dated=(value,n)=>{const found=typeof value==='string'&&value.match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d):(\d\d))?$/);if(!found)fail('Expected ISO date',n);const [,year,month,day,hour=0,minute=0,second=0]=found;return {year:+year,month:+month,day:+day,hour:+hour,minute:+minute,second:+second}}
 const shift=(date,months,end,n)=>{const first=new Date(Date.UTC(date.year,date.month-1+months,1)),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();first.setUTCDate(end?last:Math.min(date.day,last));if(!(first.getUTCFullYear()>=1900&&first.getUTCFullYear()<=9999))fail('Date is out of range',n);return first.toISOString().slice(0,10)}
 function format(value,pattern,n){if(value===null)return ''
+ if(value===Infinity&&/^(#,##0|0)(\.[0#]*)?$/.test(pattern))return 'inf'
+ if(typeof value==='number'&&!Number.isFinite(value))fail('FORMAT of this infinite value is not supported',n)
  const refuse=()=>fail('Unsupported FORMAT pattern: '+pattern,n)
- if(typeof value==='number'){const found=pattern.match(/^(#,##0|0)(?:\.(0*)(#*))?(%)?$/)||refuse(),least=found[2]?.length||0,most=least+(found[3]?.length||0),shown=found[4]?value*100:value,text=most>10?refuse():Math.abs(shown).toLocaleString('en-US',{useGrouping:found[1]==='#,##0',minimumFractionDigits:least,maximumFractionDigits:most});return (shown<0&&/[1-9]/.test(text)?'-':'')+text+(found[4]||'')}
+ if(typeof value==='number'){const found=pattern.match(/^(#,##0|0)(?:\.(0*)(#*))?(%)?$/)||refuse(),least=found[2]?.length||0,most=least+(found[3]?.length||0),shown=found[4]?value*100:value,text=most>10?refuse():Math.abs(shown).toLocaleString('en-US',{useGrouping:found[1]==='#,##0',minimumFractionDigits:least,maximumFractionDigits:most});return (shown<0&&/[1-9]/.test(text)?'-':'')+text+(found[2]!==undefined&&!text.includes('.')?'.':'')+(found[4]||'')}
  const date=String(value).match(/^(\d{4})-(\d\d)-(\d\d)(?:T\d\d:\d\d:\d\d)?$/);if(!date||pattern.length<2||!/^(?:yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|[ \-\/,.])+$/.test(pattern))refuse()
  const [,year,month,day]=date,weekday=weekdays[new Date(value.slice(0,10)).getUTCDay()],parts={yyyy:year,yy:year.slice(2),MMMM:months[month-1],MMM:months[month-1].slice(0,3),MM:month,M:String(+month),dddd:weekday,ddd:weekday.slice(0,3),dd:day,d:String(+day)}
  return pattern.replace(/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d/g,part=>parts[part])
@@ -14,16 +16,26 @@ function format(value,pattern,n){if(value===null)return ''
 export const bool=(x,n)=>typeof x==='string'||Array.isArray(x)?fail('Expected logical value',n):!!x
 export const str=x=>x==null?'':typeof x==='boolean'?String(x).toUpperCase():String(x)
 export function cmp(a,b,n){if(a===null&&b===null)return 0;const zero=typeof (a??b)==='string'?'':typeof (a??b)==='boolean'?false:0;a=key(a??zero);b=key(b??zero);if(typeof a!==typeof b)fail('Mixed comparison not supported',n);return a===b?0:a>b?1:-1}
+const dayNumber=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?$/.test(x)?Date.parse(x.length===10?x+'T00:00:00Z':x+'Z')/864e5:null
+function shiftDays(n,a,b){const left=dayNumber(a),right=dayNumber(b),minus=n.op==='-';if(a===null||b===null)fail('Date arithmetic with BLANK is not supported',n)
+ if(left!==null&&right!==null){if(!minus)fail('Two dates cannot be added',n);return left-right}
+ if(minus&&left===null)fail('A date cannot be subtracted from a number',n)
+ const at=new Date(Math.round(((left??right)+(minus?-1:1)*num(left===null?a:b,n))*86400)*1000),year=at.getUTCFullYear();if(!(year>=1899&&year<=9999))fail('Date is out of range',n);const text=at.toISOString();return text.slice(11,19)==='00:00:00'?text.slice(0,10):text.slice(0,19)
+}
 export function op(n,a,b){const s=n.op
  if(s==='==')return key(a)===key(b)
  if(['=','<>','>','<','>=','<='].includes(s)){const d=cmp(a,b,n);return {'=':!d,'<>':!!d,'>':d>0,'<':d<0,'>=':d>=0,'<=':d<=0}[s]}
  if(s==='&')return str(a)+str(b)
- if((s==='&&'||s==='||')&&a===null&&b===null)return null
  if(s==='&&'||s==='||')return s==='&&'?bool(a,n)&&bool(b,n):bool(a,n)||bool(b,n)
  if(a===null&&b===null||s==='*'&&(a===null||b===null)||s==='/'&&a===null)return null
- const x=num(a,n),y=num(b,n);return ({'+':()=>x+y,'-':()=>x-y,'*':()=>x*y,'/':()=>x/y,'^':()=>x**y})[s]()
+ if((s==='+'||s==='-')&&(dayNumber(a)!==null||dayNumber(b)!==null))return shiftDays(n,a,b)
+ const x=num(a,n),y=num(b,n),result=({'+':()=>x+y,'-':()=>x-y,'*':()=>x*y,'/':()=>x/y,'^':()=>x**y})[s]()
+ if(s!=='/'&&!Number.isFinite(result)&&Number.isFinite(x)&&Number.isFinite(y))fail('Result is out of range: '+s,n);return result
 }
 export function simple(n,v){const [a,b,c,d]=v,f=n.name,x=()=>num(a,n),y=()=>num(b,n),s=str(a)
+ switch(f){
+ case 'ABS':case 'ROUND':case 'INT':case 'LEN':case 'UPPER':if(a===null)return null
+ }
  switch(f){
  case 'ISNONTEXT':return typeof a!=='string'
  case 'ISEVEN':case 'ISODD':return Math.abs(Math.trunc(x()))%2===(f==='ISEVEN'?0:1)
@@ -57,7 +69,7 @@ export function simple(n,v){const [a,b,c,d]=v,f=n.name,x=()=>num(a,n),y=()=>num(
  case 'YEAR':case 'MONTH':case 'DAY':if(!/^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?$/.test(s)||!Number.isFinite(Date.parse(s)))fail('Expected ISO date',n);return +s.slice(0,10).split('-')[['YEAR','MONTH','DAY'].indexOf(f)]
  case 'DIVIDE':return y()===0?c??null:a===null?null:x()/y()
  case 'POWER':return x()**y();case 'MOD':return x()-y()*Math.floor(x()/y());case 'LOG':return Math.log(x())/Math.log(b===undefined?10:y());case 'INT':return Math.floor(x());case 'LN':return Math.log(x());case 'DEGREES':return x()*180/Math.PI;case 'RADIANS':return x()*Math.PI/180
- case 'TRUNC':case 'ROUND':case 'ROUNDUP':case 'ROUNDDOWN':{const digits=b===undefined?0:y();if(!Number.isInteger(digits)||Math.abs(digits)>14)fail('Unsupported precision',n);const p=10**digits;return Math.sign(x())*(f==='ROUND'?Math.round:f==='ROUNDUP'?Math.ceil:Math.floor)(Math.abs(x())*p)/p}
+ case 'TRUNC':case 'ROUND':case 'ROUNDUP':case 'ROUNDDOWN':{const digits=b===undefined?0:y();if(!Number.isInteger(digits)||Math.abs(digits)>14)fail('Unsupported precision',n);const p=10**digits;return Math.sign(x())*(f==='ROUND'?Math.round(+(Math.abs(x())*p).toPrecision(15)):(f==='ROUNDUP'?Math.ceil:Math.floor)(Math.abs(x())*p))/p}
  case 'ABS':case 'SIGN':case 'SQRT':case 'EXP':case 'LOG10':case 'SIN':case 'COS':case 'TAN':return Math[f.toLowerCase()](x())
  default:fail('Unsupported here: '+f,n)
  }
