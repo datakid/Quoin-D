@@ -9,6 +9,7 @@ The tests belong to the code in the same commit. Running them over an older copy
 | `tests.js`, opened by `tests.html` | The DAX engine, file import and export, and filter context behaviour |
 | `tests/browser.mjs` | Runs `tests.html` in the Cairo time zone, then walks through the app at desktop, phone and dark sizes with an accessibility audit and checks of the custom tooltip, confirmation, search clear and editor resize |
 | `tests/static.mjs` | No code comments, engine and app stay separate, no remote assets, no native browser pop-ups, tooltips or special inputs, result copies can be read |
+| `tests/package.mjs` | Copies only the files the app needs into `dist/` and checks that copy runs |
 | `native/build.mjs --check` | The Power BI comparison kit matches its source |
 | `fixtures/` | Reference cases that `tests.js` loads. See [fixtures](../fixtures/README.md) |
 | `.github/workflows/ci.yml` | Runs all of the above on pull requests and on pushes to `main` |
@@ -35,6 +36,7 @@ npm install --prefix ../pw playwright@1.56.0 axe-core@4.10.3
 node tests/static.mjs
 node native/build.mjs --check
 PW_DIR=../pw node tests/browser.mjs chromium
+PW_DIR=../pw node tests/package.mjs
 ```
 
 Use `firefox` or `webkit` in place of `chromium` for the other engines. Screenshots land in `shots/`.
