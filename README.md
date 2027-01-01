@@ -44,4 +44,4 @@ See [the plan](docs/PLAN.md) for limits, evidence and outstanding work. Native g
 
 ## Desktop
 
-Run `cargo tauri build` inside `desktop/` with Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Set the same version in `desktop/tauri.conf.json` and `desktop/Cargo.toml` as the tag.
+Run `mkdir -p dist && cargo tauri build` inside `desktop/` with Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Set the same version in `desktop/tauri.conf.json` and `desktop/Cargo.toml` as the tag.
