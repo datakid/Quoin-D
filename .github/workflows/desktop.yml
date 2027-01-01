@@ -1,0 +1,73 @@
+name: desktop
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ''
+          - os: ubuntu-22.04
+            args: ''
+          - os: macos-latest
+            args: '--target universal-apple-darwin'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: github.ref_type == 'tag'
+        shell: bash
+        run: grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" tauri.conf.json
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+      - run: rustup update stable && rustup default stable
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npx --yes @tauri-apps/cli@2.13.0 build ${{ matrix.args }} -- --locked
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+      - run: cargo test --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            desktop/target/**/release/bundle/*/Quoin*.exe
+            desktop/target/**/release/bundle/*/Quoin*.dmg
+            desktop/target/**/release/bundle/*/Quoin*.deb
+            desktop/target/**/release/bundle/*/Quoin*.rpm
+            desktop/target/**/release/bundle/*/Quoin*.AppImage
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - run: |
+          find dist -type f -exec gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Quoin D ${GITHUB_REF_NAME#v}" --generate-notes {} +
+        env:
+          GH_TOKEN: ${{ github.token }}

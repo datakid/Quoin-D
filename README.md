@@ -41,3 +41,7 @@ Pushing a tag such as `v0.1.0` runs every check, packages the app and publishes 
 `apps/d/` owns presentation, local files and worker requests. `engines/dax/` owns parsing, columnar binding, evaluation, metadata reference analysis and worker dispatch. App code must not import evaluator internals. `tests.js` exercises both pure functions and workers. `packages/kit-ui/`, `vendor/` and `brand/` contain the supplied shared files, licenses and local fonts. Keep these intact. The tab icon is a typographic D, not a new official brand asset.
 
 See [the plan](docs/PLAN.md) for limits, evidence and outstanding work. Native golden results and real large PBIT fixtures are still needed.
+
+## Desktop
+
+Run `cargo tauri build` inside `desktop/` with Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Set the version in `desktop/tauri.conf.json` and `desktop/Cargo.toml`, then push a `v<version>` tag. The workflow creates a draft release to publish by hand.
