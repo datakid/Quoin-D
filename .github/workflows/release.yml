@@ -11,8 +11,11 @@ jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+
   publish:
-    needs: checks
+    needs: [checks, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -26,6 +29,11 @@ jobs:
       - run: '"$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium'
       - run: PW_DIR="$RUNNER_TEMP/pw" node tests/package.mjs dist/quoin-d
       - run: cd dist && zip -qr "quoin-d-$GITHUB_REF_NAME.zip" quoin-d
+      - uses: actions/download-artifact@v5
+        with:
+          path: installers
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "dist/quoin-d-$GITHUB_REF_NAME.zip" --prerelease --verify-tag --title "Quoin D $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+        run: |
+          mapfile -t files < <(find installers -type f -name 'Quoin*')
+          gh release create "$GITHUB_REF_NAME" "dist/quoin-d-$GITHUB_REF_NAME.zip" "${files[@]}" --prerelease --verify-tag --title "Quoin D $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

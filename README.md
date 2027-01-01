@@ -28,7 +28,7 @@ Serve the repository root over localhost or HTTPS with a static server that serv
 
 ## Releases
 
-Pushing a tag such as `v0.1.0` runs every check, packages the app and publishes a pre-release with the notes from `docs/releases/`. Desktop builds wait until the web app meets its plan.
+Pushing a tag such as `v0.1.0` runs every check, packages the app and publishes a pre-release with the notes from `docs/releases/`. The desktop installers are built by the same tag and attached to that release.
 
 ## Checks
 
@@ -44,4 +44,4 @@ See [the plan](docs/PLAN.md) for limits, evidence and outstanding work. Native g
 
 ## Desktop
 
-Run `cargo tauri build` inside `desktop/` with Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Set the version in `desktop/tauri.conf.json` and `desktop/Cargo.toml`, then push a `v<version>` tag. The workflow creates a draft release to publish by hand.
+Run `cargo tauri build` inside `desktop/` with Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Set the same version in `desktop/tauri.conf.json` and `desktop/Cargo.toml` as the tag.

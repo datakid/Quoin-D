@@ -1,8 +1,7 @@
 name: desktop
 
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
   pull_request:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
@@ -34,7 +33,8 @@ jobs:
           node-version: 22
       - if: github.ref_type == 'tag'
         shell: bash
-        run: grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" tauri.conf.json
+        run: |
+          grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" tauri.conf.json
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -56,18 +56,3 @@ jobs:
             desktop/target/**/release/bundle/*/Quoin*.deb
             desktop/target/**/release/bundle/*/Quoin*.rpm
             desktop/target/**/release/bundle/*/Quoin*.AppImage
-
-  draft:
-    if: github.ref_type == 'tag'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-      - run: |
-          find dist -type f -exec gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Quoin D ${GITHUB_REF_NAME#v}" --generate-notes {} +
-        env:
-          GH_TOKEN: ${{ github.token }}
