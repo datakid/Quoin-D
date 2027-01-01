@@ -21,3 +21,4 @@ self.onmessage=({data})=>{
   postMessage({...reply,type:'done',result:{...result,ms:performance.now()-start}})
  }catch(e){postMessage({...reply,type:'error',error:{message:e.message,span:e.span,source:e.source}})}
 }
+self.postMessage({protocol:1,type:'ready'})

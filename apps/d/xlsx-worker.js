@@ -9,3 +9,4 @@ XLSX.read=(data,options)=>{const book=read(data,{...options,cellDates:false,cell
 }
 self.importScripts=()=>{}
 load('../../vendor/packages/kit-io/workbook.js')
+self.postMessage({protocol:1,type:'ready'})
