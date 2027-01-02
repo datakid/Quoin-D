@@ -289,6 +289,10 @@ eq('negative infinity is not formatted by guess',single('FORMAT(-5/0,"0")'),'FOR
 eq('math and text functions keep BLANK',['ABS','ROUND','INT','LEN','UPPER'].map(f=>single('ISBLANK('+f+'(BLANK()'+(f==='ROUND'?',0':'')+'))')),[true,true,true,true,true])
 eq('ROUND works to 15 significant digits',[single('ROUND(1.005,2)'),single('ROUND(-2.5,0)')],[1.01,-3])
 eq('fixed decimal statistics keep four places',(()=>{const t=bind('P',{columns:['v'],rows:[['1.1'],['2.2'],['5.0001'],['20.25'],['100.5'],['100.5']],types:['decimal']},'px');return run({name:'p',tables:[t],rels:[],measures:[]},{query:'EVALUATE ROW("m",MEDIAN(P[v]),"s",STDEV.S(P[v]))'}).results[0].rows[0]})(),{m:12.6251,s:48.702})
+const clocked=async(name,budget)=>new Runtime(new URL('./tests/workers/'+name+'.js',location.href)).request('t',1,{},{operation:'run',engine:'d',budget}).catch(e=>e.message)
+eq('loading time is not charged to the run budget',await clocked('slow-load',{ms:500}),'answered')
+eq('a run that never answers still stops on budget',await clocked('never-answers',{ms:300}),'Stopped after 300 ms')
+eq('an engine that never loads is reported as such',(await clocked('never-loads',{ms:300,load:600})).startsWith('The engine did not load within 0.6 s'),true)
 const root=document.documentElement,original=root.dataset.theme
 const panel=document.createElement('dialog');document.body.append(panel);panel.showModal()
 const theme=select(panel,[['system','System'],['ink','Ink'],['paper','Paper']],original,value=>document.dispatchEvent(new CustomEvent('appearance',{detail:{value}})), 'Theme')
